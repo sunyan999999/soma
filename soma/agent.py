@@ -1134,6 +1134,10 @@ class SOMA_Agent:
         """暴露思维拆解结果（供可视化和调试）"""
         return self.engine.decompose(problem)
 
+    def decompose_with_meta(self, problem: str):
+        """拆解 + 置信度（v2.0.41）。见 `WisdomEngine.decompose_with_meta`。"""
+        return self.engine.decompose_with_meta(problem)
+
     def close(self) -> None:
         """关闭所有子组件连接（memory + evolver + zhongdao + 自建 embedder）"""
         if self.zhongdao is not None:

@@ -91,11 +91,14 @@ class TestDeterminism:
             b.close()
 
     def test_no_bare_module_random(self):
-        """★ 结构性判据：`decompose` 里不允许再用模块级 random。
+        """★ 结构性判据：拆解实现里不允许再用模块级 random。
 
         只测行为不够 —— 某处偶然没被触发到就漏网了。直接钉源码。
+
+        v2.0.41：实现从 `decompose` 移到了 `decompose_with_meta`
+        （`decompose` 现在只是转发），判据跟着指向真正做事的那个。
         """
-        src = inspect.getsource(WisdomEngine.decompose)
+        src = inspect.getsource(WisdomEngine.decompose_with_meta)
         code = "\n".join(
             ln for ln in src.splitlines() if not ln.strip().startswith("#"))
         for bad in ("random.choice(", "random.choices(", "random.uniform("):

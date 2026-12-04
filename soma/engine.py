@@ -1,13 +1,33 @@
 import hashlib
 import random
 import re
-from typing import List
+from typing import Any, Dict, List, Tuple
 
 import jieba
 
 from soma.abc import BaseFrameworkEngine
 from soma.base import Focus
 from soma.config import FrameworkConfig, WisdomLaw
+
+# ── v2.0.41：拆解置信度 ─────────────────────────────────────────
+#
+# 「知人者智，自知者明」——系统不仅要知道用户什么，还要知道自己这次
+# 拆解有多可靠。四条路径的基础可靠度差异极大（见 decompose_with_meta）。
+_INSUFFICIENT_THRESHOLD = 0.5
+
+_BASE_CONFIDENCE = {
+    "direct_strong": 0.92,      # 阶段1 命中 ≥2 条规律
+    "direct_single": 0.75,      # 阶段1 只命中 1 条
+    "exploratory": 0.55,        # 阶段1.5 注入探索视角
+    "semantic_fallback": 0.35,  # 阶段3a 语义相近兜底
+    "random_fallback": 0.20,    # 阶段3b 加权随机兜底 —— 完全没匹配
+}
+
+# 纯计算（17×23）不该套思维框架
+_ARITHMETIC_RE = re.compile(r"\d+\s*[×xX*+\-/÷]\s*\d+")
+# 纯事实问句（几点/多少/是谁）也不该套
+_FACTUAL_HINTS = ("几点", "多少人", "什么时候", "多远", "多重", "多长",
+                  "叫什么", "是谁", "是多少")
 
 # 中英文停用词
 _STOP_WORDS = {
@@ -114,16 +134,51 @@ class WisdomEngine(BaseFrameworkEngine):
         self.laws.sort(key=lambda law: law.weight, reverse=True)
 
     def decompose(self, problem: str) -> List[Focus]:
-        """
-        将问题按思维规律拆解为分析焦点。
+        """将问题按思维规律拆解为分析焦点（接口不变，见 `decompose_with_meta`）。"""
+        return self.decompose_with_meta(problem)[0]
 
-        策略：关键词匹配 + 规律链传播。
-        对每条规律检查其 triggers 是否出现在问题中，
-        匹配则生成一个 Focus。
-        无匹配时返回最高权重规律作为默认透镜。
-        已触发的规律会通过 relations 激活关联规律（二级传播）。
+    def decompose_with_meta(
+        self, problem: str,
+    ) -> Tuple[List[Focus], Dict[str, Any]]:
+        """
+        将问题按思维规律拆解为分析焦点，**并报告这次拆解的可靠程度**。
+
+        ## 为什么需要 meta（v2.0.41）
+
+        `decompose` 有四条路径，可靠程度差异极大：
+
+            阶段1   关键词直接命中          → 真的匹配，可信
+            阶段1.5 匹配过少时注入探索视角    → 部分猜测
+            阶段3a  语义相近兜底            → 关键词没中，靠向量相似
+            阶段3b  加权随机兜底            → **完全没匹配，硬套一条**
+
+        第 4 条就是「蔽于一曲」——问题明明不在任何规律的覆盖范围内，
+        系统仍然给出一条视角，而调用方和用户都看不出来。
+
+        荀子说「凡人之患，蔽于一曲，而暗于大理」。这一版不加任何新规律，
+        只做一件事：**把「我在硬套」这件事显式说出来**。
+
+        Args:
+            problem: 待拆解的问题
+
+        Returns:
+            (foci, meta)。meta 形如::
+
+                {
+                  "confidence": 0.20,        # 0~1
+                  "insufficient": True,      # confidence < 0.5
+                  "source": "random_fallback",
+                  "triggered_laws": [],      # 阶段1 真正命中的规律
+                  "injected_laws": ["inversion"],  # 其余路径补进来的
+                  "coverage": {"triggered": 0, "total": 7},
+                  "note": "问题中没有命中任何规律的触发词……",
+                }
         """
         foci: List[Focus] = []
+        # v2.0.41：拆解路径与命中情况的记录
+        triggered_laws: List[str] = []
+        injected_laws: List[str] = []
+        source = "direct"
         problem_lower = problem.lower()
         # 关键词只提取一次，多个 focus 复用，避免重复 jieba 分词
         problem_keywords = _extract_keywords(problem)
@@ -158,6 +213,7 @@ class WisdomEngine(BaseFrameworkEngine):
                     rationale=f"问题中出现触发词：{', '.join(matched_triggers)}",
                 )
                 foci.append(focus)
+                triggered_laws.append(law.id)
 
         # ── 阶段1.5: 探索因子 — 匹配规律过少时注入未触发规律 ──
         if 1 <= len(foci) <= 2 and len(foci) < len(self.laws):
@@ -175,6 +231,8 @@ class WisdomEngine(BaseFrameworkEngine):
                     weight=round(chosen.weight * 0.7, 4),
                     rationale=f"探索因子：直接匹配规律较少（{len(foci)}条），主动引入「{chosen.name}」拓宽思维维度",
                 ))
+                injected_laws.append(chosen.id)
+                source = "exploratory"
 
         # ── 阶段2: 规律链传播 — relations 激活关联规律 ─────
         if foci:
@@ -235,6 +293,8 @@ class WisdomEngine(BaseFrameworkEngine):
             semantic_matches = self._semantic_match(problem) if embedder_ready else []
             if semantic_matches:
                 foci.extend(semantic_matches)
+                source = "semantic_fallback"
+                injected_laws.extend(f.law_id for f in semantic_matches)
 
             # 3b: 语义也匹配不到则加权随机选取
             if not foci:
@@ -251,6 +311,8 @@ class WisdomEngine(BaseFrameworkEngine):
                         rationale="无特定规律匹配，加权随机选取思维规律",
                     )
                 )
+                source = "random_fallback"
+                injected_laws.append(top_law.id)
 
         # 动态语境排序：weight × (1 + context_relevance) + 微小抖动
         def _context_score(focus: Focus) -> float:
@@ -264,7 +326,73 @@ class WisdomEngine(BaseFrameworkEngine):
             + _rng.uniform(-0.003, 0.003),
             reverse=True,
         )
-        return foci
+        meta = self._build_decompose_meta(
+            problem, source, triggered_laws, injected_laws)
+        return foci, meta
+
+    def _build_decompose_meta(
+        self, problem: str, source: str,
+        triggered: List[str], injected: List[str],
+    ) -> Dict[str, Any]:
+        """计算这次拆解的置信度与可读说明。
+
+        置信度不是「答案有多对」，而是「这次拆解有多贴合问题」——
+        一个 0.2 的拆解不代表结论错，代表**不该把这个结论当主要依据**。
+        """
+        n_triggered = len(set(triggered))
+
+        # 兜底与探索路径的基础分由 source 决定；direct 再看命中条数
+        if source in ("exploratory", "semantic_fallback", "random_fallback"):
+            base = _BASE_CONFIDENCE[source]
+        elif n_triggered >= 2:
+            base = _BASE_CONFIDENCE["direct_strong"]
+        elif n_triggered == 1:
+            base = _BASE_CONFIDENCE["direct_single"]
+        else:
+            base = _BASE_CONFIDENCE["exploratory"]
+
+        # 问题形态修正 —— 越不像「需要反思的问题」，越不该套框架
+        penalty = 1.0
+        stripped = (problem or "").strip()
+        if len(stripped) < 6:
+            penalty *= 0.7
+        if _ARITHMETIC_RE.search(stripped):
+            penalty *= 0.5
+        if not triggered and any(h in stripped for h in _FACTUAL_HINTS):
+            penalty *= 0.6
+
+        confidence = round(min(1.0, base * penalty), 2)
+        insufficient = confidence < _INSUFFICIENT_THRESHOLD
+
+        if source == "random_fallback":
+            note = ("问题中没有命中任何规律的触发词，当前视角是兜底选择，"
+                    "不代表最合适 —— 请把它当成参考而不是主要依据。")
+        elif source == "semantic_fallback":
+            note = ("关键词未命中，视角靠语义相近选出，覆盖度有限。")
+        elif source == "exploratory":
+            note = f"只命中 {n_triggered} 条规律，额外注入了一条探索性视角。"
+        elif n_triggered >= 2:
+            note = f"命中 {n_triggered} 条规律。"
+        else:
+            note = "只命中 1 条规律，覆盖较窄。"
+
+        if confidence < base * 0.99:
+            if _ARITHMETIC_RE.search(stripped):
+                note += " 该问题看起来是纯计算，思维框架未必适用。"
+            elif len(stripped) < 6:
+                note += " 问题较短，信息不足以稳定判断。"
+            elif not triggered:
+                note += " 该问题看起来是事实查询，思维框架未必适用。"
+
+        return {
+            "confidence": confidence,
+            "insufficient": insufficient,
+            "source": source,
+            "triggered_laws": list(dict.fromkeys(triggered)),
+            "injected_laws": list(dict.fromkeys(injected)),
+            "coverage": {"triggered": n_triggered, "total": len(self.laws)},
+            "note": note,
+        }
 
     def _semantic_match(self, problem: str) -> List[Focus]:
         """向量语义匹配兜底：当关键词无匹配时，用嵌入相似度寻找相关规律。

@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.40"
+    __version__ = "2.0.41"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -1838,6 +1838,28 @@ class SOMA:
 
     def decompose(self, problem: str) -> list:
         return self._agent.decompose(problem)
+
+    def decompose_with_meta(self, problem: str) -> dict:
+        """拆解问题，并报告这次拆解的可靠程度（v2.0.41）。
+
+        返回::
+
+            {
+              "foci": [...],                # 拆解出的焦点
+              "confidence": 0.2,            # 0~1
+              "insufficient": True,         # 低于阈值 = 框架覆盖不足
+              "source": "random_fallback",
+              "triggered_laws": [],
+              "injected_laws": ["inversion"],
+              "coverage": {"triggered": 0, "total": 7},
+              "note": "问题中没有命中任何规律的触发词……",
+            }
+
+        `insufficient=True` 时，调用方应当把结果当作**参考**而非依据 ——
+        它表示「这个问题我的框架覆盖不足」，不是「答案错了」。
+        """
+        foci, meta = self._agent.decompose_with_meta(problem)
+        return {"foci": foci, **meta}
 
     def reflect(self, task_id: str, outcome: str) -> None:
         self._agent.reflect(task_id, outcome)
