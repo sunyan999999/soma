@@ -22,8 +22,19 @@ from soma import SOMA
 
 @pytest.fixture
 def soma(tmp_path):
-    """轻量门面实例：关向量检索，避免加载嵌入模型"""
-    s = SOMA(persist_dir=str(tmp_path / "soma_data"),
+    """轻量门面实例：关向量检索，避免加载嵌入模型。
+
+    ⚠️ v2.0.44：必须显式 `llm="mock"`。
+
+    以前这个 fixture 没传 llm，默认是 `deepseek-chat`。那时 litellm 认不出
+    这个裸模型名，调用**静默失败** → 场景提取永远返回空 → 查询只会命中
+    episodic。2.0.44 补了 provider 前缀后 LLM 真的能调通，分层管道第一次
+    在这里产出 L2 场景，`query_memory` 会同时返回 scene（nature=event），
+    于是「所有结果 nature 都是 state」的断言就挂了。
+
+    测试不该依赖环境里的 API key，所以显式 mock。
+    """
+    s = SOMA(llm="mock", persist_dir=str(tmp_path / "soma_data"),
              use_vector_search=False, recall_threshold=0.01)
     yield s
     s.close()

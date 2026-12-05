@@ -7,6 +7,96 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.44] — 2026-12-05
+
+**模型名的 provider 前缀自动补全 —— 默认配置接真实 LLM 现在能用了。**
+
+### 问题
+
+litellm 要求 `<provider>/<model>`，但只认得出部分裸模型名：
+
+| 模型名 | litellm 的判定 |
+|---|---|
+| `gpt-4o` | → openai ✓ |
+| `claude-sonnet-4-5` | → anthropic ✓ |
+| `ollama/llama3` | → ollama ✓（已带前缀） |
+| **`deepseek-chat`** | ❌ `LLM Provider NOT provided` |
+| `qwen-max` | ❌ |
+| `moonshot-v1-8k` | ❌ |
+
+而 `SOMAConfig.llm_model` 的**默认值正是 `deepseek-chat`** ——
+也就是说**默认配置接真实 LLM 必然失败**，报错还看不出原因
+（"You passed model=deepseek-chat"）。
+
+这个坑是 2.0.43 做分层实验时踩到的：`SOMA(llm="deepseek-chat", llm_api_key=...)`
+直接报错，必须手写成 `deepseek/deepseek-chat`。
+
+### 修复：`normalize_model_name(model, base_url="")`
+
+| 输入 | 输出 |
+|---|---|
+| `deepseek-chat` | `deepseek/deepseek-chat` |
+| `qwen-max` | `dashscope/qwen-max` |
+| `moonshot-v1-8k` | `moonshot/moonshot-v1-8k` |
+| `gpt-4o` / `claude-*` | 原样（litellm 自己能认） |
+| `deepseek/deepseek-chat` | 原样（已带前缀） |
+| `mock` | 原样（内部开关） |
+| 配了 `llm_base_url` | `openai/<model>`（自定义端点走 OpenAI 兼容） |
+
+接入点：`_do_llm_call` 与 `_do_causal_extraction` 两处传给 litellm 的 `model`。
+
+> `zhipu/glm-4` 实测**不被 litellm 识别**，所以 `glm` 不做原生映射 ——
+> 配 `llm_base_url` 时会走 `openai/glm-4`，这是智谱等兼容端点的通用做法。
+
+### ★ 连锁发现：测试一直在尝试调真实 API
+
+修好前缀后跑全量，`test_facade_passthrough::test_remember_nature_roundtrip`
+挂了。查下来：
+
+```
+返回结果里有两条：
+  memory_type='scene',    nature='event'   ← L2 场景
+  memory_type='episodic', nature='state'   ← 原始记忆
+```
+
+那个 fixture 没传 `llm`，默认 `deepseek-chat`。**以前 litellm 认不出这个名字，
+调用静默失败 → 场景提取永远返回空 → 查询只会命中 episodic，断言恰好通过。**
+
+修好前缀后 LLM 真的通了，分层管道第一次在测试里产出 L2。
+
+于是补了 `tests/conftest.py`：全局移除 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` /
+`ANTHROPIC_API_KEY` 等常见凭据的环境变量（litellm 会自动读它们）。测试要么
+显式 `llm="mock"`，要么显式 monkeypatch `completion`。
+
+**没有这个隔离，测试套件在有 API key 的机器上会真的花钱调 API，而且结果
+依赖网络与模型输出。**
+
+### 判据
+
+`tests/test_model_normalization.py`（17 条）：
+
+| 判据 | 注入后 |
+|---|---|
+| 已知裸名补前缀（deepseek/qwen/moonshot） | 删掉映射 → **4 条红** |
+| 已带前缀 / `mock` / 空串原样 | — |
+| litellm 能识别的裸名不动 | — |
+| 配了 base_url → `openai/` | — |
+| **`_do_llm_call` 实际传给 completion 的名字** | 接线断掉 → **2 条红** |
+| `_do_causal_extraction` 同样生效 | 同上 |
+
+后两条是端到端：只测 `normalize_model_name` 不够，接线断了照样绿。
+
+全量回归 **1479 passed × 3 轮**零回归。
+
+### 真实调用验证
+
+```python
+SOMA(llm="deepseek-chat", llm_api_key=key)._agent._call_llm("只回复两个字：收到")
+# → '收到'    ← 默认模型名直接可用
+```
+
+---
+
 ## [2.0.43] — 2026-12-05
 
 **为道日损（第一步）：分层压缩的度量 —— 先立尺子，再谈提炼。**

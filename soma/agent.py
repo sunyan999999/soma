@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 from litellm import completion
 
 from soma.base import STATE_TTL_DAYS, ActivatedMemory, Focus
-from soma.config import SOMAConfig, load_config
+from soma.config import normalize_model_name, SOMAConfig, load_config
 from soma.embedder import SOMAEmbedder
 from soma.engine import WisdomEngine
 from soma.evolve import MetaEvolver
@@ -883,7 +883,9 @@ class SOMA_Agent:
     def _do_llm_call(self, prompt: str) -> str:
         """实际 LLM 调用，由 @llm_retry 装饰器自动重试"""
         kwargs = {
-            "model": self.config.llm_model,
+            # v2.0.44：补 provider 前缀（litellm 认不出 deepseek-chat 这类裸名）
+            "model": normalize_model_name(
+                self.config.llm_model, self.config.llm_base_url),
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.7,
             "timeout": 60,
@@ -905,7 +907,8 @@ class SOMA_Agent:
     def _do_causal_extraction(self, extract_prompt: str) -> str:
         """因果关系抽取 LLM 调用，由 @llm_retry 装饰器自动重试"""
         kwargs = {
-            "model": self.config.llm_model,
+            "model": normalize_model_name(
+                self.config.llm_model, self.config.llm_base_url),
             "messages": [{"role": "user", "content": extract_prompt}],
             "temperature": 0.1,
             "timeout": 15,

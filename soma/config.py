@@ -68,6 +68,7 @@ class SOMAConfig(BaseModel):
     # 2.0.36 行为）。`relation` 是导航/关联边，仍参与图扩展但不进 prompt。
     # 见 docs/guides/namespace-convention_zh.md 与 plan-v2.0.37。
     semantic_inject_kinds: Optional[tuple] = ("fact",)
+    # v2.0.44：模型名 provider 前缀（见 normalize_model_name）
     # v2.0.42：知止不殆 —— 收益递减时停止检索。
     # 三个条件同时满足才停（min_foci / 候选饱和 / 权重明显更低）。
     # 见 ActivationHub._should_stop_early。
@@ -236,3 +237,54 @@ def load_config(yaml_path: Path) -> FrameworkConfig:
         raise ValueError("YAML 缺少顶层 'framework' 键")
 
     return FrameworkConfig(**framework_data)
+
+
+# ── v2.0.44：模型名的 provider 前缀 ────────────────────────────────
+#
+# litellm 要求 `<provider>/<model>` 形式，但只认得出部分裸模型名：
+#
+#     gpt-4o        → openai        （能识别，无需前缀）
+#     claude-*      → anthropic     （能识别）
+#     deepseek-chat → 报错 "LLM Provider NOT provided"
+#     qwen-max      → 报错
+#     moonshot-*    → 报错
+#
+# 而 `SOMAConfig.llm_model` 的默认值正是 `deepseek-chat` —— 也就是说
+# **默认配置接真实 LLM 必然失败**，报错还看不出原因（"You passed model=
+# deepseek-chat"）。这个坑是 2.0.43 做分层实验时踩到的。
+#
+# 补全规则：
+#   1. 已含 `/` 或为内部 `mock` → 原样返回
+#   2. 配了 `llm_base_url` → `openai/<model>`（自定义端点走 OpenAI 兼容协议，
+#      这是 vLLM / Ollama / 智谱 / 多数国产兼容端点的通用做法）
+#   3. 否则按已知裸名前缀映射到原生 provider
+#   4. 都不匹配 → 原样返回（交给 litellm 判断，保持既有行为）
+
+_MODEL_PROVIDER_PREFIXES = (
+    ("deepseek", "deepseek"),
+    ("qwen", "dashscope"),
+    ("moonshot", "moonshot"),
+)
+
+
+def normalize_model_name(model: str, base_url: str = "") -> str:
+    """把裸模型名补成 litellm 需要的 `provider/model` 形式（v2.0.44）。
+
+    >>> normalize_model_name("deepseek-chat")
+    'deepseek/deepseek-chat'
+    >>> normalize_model_name("deepseek/deepseek-chat")
+    'deepseek/deepseek-chat'
+    >>> normalize_model_name("gpt-4o")
+    'gpt-4o'
+    >>> normalize_model_name("my-model", base_url="http://localhost:8000/v1")
+    'openai/my-model'
+    """
+    m = (model or "").strip()
+    if not m or "/" in m or m == "mock":
+        return m
+    if base_url:
+        return f"openai/{m}"
+    for prefix, provider in _MODEL_PROVIDER_PREFIXES:
+        if m.startswith(prefix):
+            return f"{provider}/{m}"
+    return m
