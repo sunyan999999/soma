@@ -209,15 +209,32 @@ class TestTieBreakStability:
             ep.close()
 
     def test_activate_repeat_is_stable(self, soma):
-        """端到端：同一 foci 连跑 5 次，激活集合必须逐位一致。"""
+        """端到端：同一 foci 连跑 5 次，激活序列一致。
+
+        ★ v2.0.47：必须限定在**同一秒内**。
+
+        2.0.35 把 `now` 量化到秒（`docs/guides/activation-determinism_zh.md`），
+        同秒内位级一致；**跨秒仍会漂移**，因为近因衰减是时间函数 —— 那是设计，
+        不是缺陷。这条判据原来直接连跑 5 次，在机器负载高时会跨越秒边界，
+        偶发失败（全量第 3 轮就踩到一次，单独跑 3 次全过）。
+
+        按同秒窗口重试，超时则跳过而不是误报。
+        """
+        import time
+
         foci = soma._agent.decompose("系统思维如何应用到产品设计")
-        runs = [
-            tuple(am.memory.id for am in soma._agent.hub.activate(foci))
-            for _ in range(5)
-        ]
-        assert len(set(runs)) == 1, (
-            f"同一 foci 连续激活出现 {len(set(runs))} 种结果 —— "
-            f"并列分数在 top_k 边界上抖动")
+        for _ in range(20):
+            t0 = int(time.time())
+            runs = [
+                tuple(am.memory.id for am in soma._agent.hub.activate(foci))
+                for _ in range(5)
+            ]
+            if int(time.time()) == t0:      # 5 次都在同一秒内完成
+                assert len(set(runs)) == 1, (
+                    f"同一秒内连续激活出现 {len(set(runs))} 种结果 —— "
+                    f"并列分数在 top_k 边界上抖动")
+                return
+        pytest.skip("20 次尝试都没能在同一秒内完成 5 次激活（机器太慢）")
 
 
 class TestEncodeCache:

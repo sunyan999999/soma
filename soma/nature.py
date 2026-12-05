@@ -75,6 +75,49 @@ DEFAULT_FACT_MIN_LEN = 300
 DEFAULT_FACT_SOURCES: tuple = ("wiki", "knowledge", "external", "doc", "import")
 
 
+# ── v2.0.47：三道守卫 ────────────────────────────────────────────
+#
+# 2.0.40 只移除了 5 个误判词（221 → 36），但下游逐条核对 36 条后发现：
+# **数字降了，误判只是换了一类** —— 关键词仍然会命中叙事、转述、疑问句、
+# 甚至 SOMA 自己生成的反思输出。
+#
+# 下游生产（32k 条真实聊天）的结论值得记下来：
+#   「具体状态词可以 apply」在长对话语料上不成立 —— 关键词命中 ≠ 记忆本身是状态。
+#
+# 三道守卫只能处理**可机械判定**的形态；语义边界（比如「我有点紧张」算不算
+# 状态）留给调用方决定，不在这里猜。
+
+# 疑问 / 请求：这类内容是"用户在问"，不是"用户的陈述"
+# ⚠️ 特意**不**包含「怎么办 / 怎么做」—— 「不知道该怎么办才好」是状态描述，
+#    不是请求。问号和明确的请求动词才是可靠信号。
+_QUESTION_HINTS = (
+    "？", "?",
+    "请帮我", "帮我", "讲解", "请教", "分析一下",
+    "如何提高", "为什么会",
+    # 明确「征询方法」的短语 —— 与「不知道该怎么办」不同：
+    # 前者在问做法，后者在描述困境。只收前者。
+    "怎么练习", "怎么学", "怎么提升", "怎么改进", "怎么培养",
+)
+
+# 叙事标记：配合长度使用 —— 长文本 + 叙事词 = 讲故事，不是陈述状态
+_NARRATIVE_MARKERS = (
+    "今天", "昨天", "前天", "上次", "后来", "然后", "当时",
+    "周末", "这几天", "第一次", "环节",
+    "他说", "她说", "我说", "说：", "说，",
+    "朋友", "老师", "孩子", "妹妹", "姐姐", "哥哥", "弟弟", "爸爸", "妈妈",
+)
+
+# 长文本阈值：超过这个长度且带叙事标记 → 视为叙事
+_NARRATIVE_MIN_LEN = 50
+
+# SOMA 自己生成的内容（反思/拆解输出），不能被当成"用户事实"
+_SOMA_OUTPUT_PREFIXES = (
+    "反思结论", "## 问题拆解", "# 问题拆解", "问题拆解",
+    "## 分析", "# 分析", "**【",
+    "问题：", "分析：", "奇门遁甲分析", "命理分析",
+)
+
+
 class NatureClassifier:
     """规则化 nature 分类器（零 LLM 依赖，可完全自定义规则）。"""
 
@@ -108,6 +151,11 @@ class NatureClassifier:
         text = content or ""
         ctx = context or {}
 
+        # 0. 守卫：这些形态的内容不是「用户的陈述」，一律保持 event（v2.0.47）
+        guard_reason = self._guard(text)
+        if guard_reason:
+            return NATURE_EVENT, guard_reason
+
         # 1. 状态类强特征（时效强，优先）
         for kw in self.state_keywords:
             if kw and kw in text:
@@ -130,6 +178,31 @@ class NatureClassifier:
                 return NATURE_FACT, f"fact_keyword:{kw}"
 
         return NATURE_EVENT, "default"
+
+    @staticmethod
+    def _guard(text: str) -> Optional[str]:
+        """识别「不该被当成用户陈述」的形态。返回原因或 None。"""
+        stripped = text.strip()
+        if not stripped:
+            return None
+
+        # ① SOMA 自己生成的输出
+        for prefix in _SOMA_OUTPUT_PREFIXES:
+            if stripped.startswith(prefix):
+                return "guard:soma_output"
+
+        # ② 疑问句 / 请求指令
+        for hint in _QUESTION_HINTS:
+            if hint in stripped:
+                return "guard:question_or_request"
+
+        # ③ 长叙事（长度 + 叙事标记）
+        if len(stripped) > _NARRATIVE_MIN_LEN:
+            for marker in _NARRATIVE_MARKERS:
+                if marker in stripped:
+                    return "guard:narrative"
+
+        return None
 
     def classify(self, content: str, context: Optional[dict] = None) -> str:
         """判定一条记忆的 nature。
