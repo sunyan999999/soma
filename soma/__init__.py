@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.45"
+    __version__ = "2.0.46"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -2357,6 +2357,35 @@ class SOMA:
 
     def __exit__(self, *args) -> None:
         self.close()
+
+    def consolidate_profiles(self, user_id: str = "", threshold: float = 0.92,
+                             dry_run: bool = True, backup_dir: str = None) -> dict:
+        """合并语义几乎相同的 L3 画像条目（v2.0.46）。
+
+        2.0.45 实测：`L3=25 > L2=23`，画像在堆积而不是提炼。根因是
+        `upsert_entry` 按 `(user_id, trait_type, trait_key)` 精确去重，
+        而 `trait_key` 是 LLM 自由措辞。
+
+        阈值默认 0.92 —— **只合并措辞几乎相同的**（「清晰边界」vs「边界要清楚」）。
+        实测「同话题不同特征」的相似度可高达 0.75，低阈值会把
+        「偏好清晰边界」和「偏好性能优先」误并掉。
+
+        默认 dry_run=True 只报告；落盘自动备份，可 rollback_profiles 回滚。
+        """
+        from soma.profile_consolidate import consolidate_profiles as _impl
+        if self._profile_store is None:
+            self._ensure_layered_memory()
+        return _impl(
+            self._profile_store, self._agent.embedder,
+            user_id=user_id, threshold=threshold, dry_run=dry_run,
+            backup_dir=backup_dir)
+
+    def rollback_profiles(self, backup_path: str) -> dict:
+        """按 consolidate_profiles 的备份还原（v2.0.46）"""
+        from soma.profile_consolidate import rollback_profiles as _impl
+        if self._profile_store is None:
+            self._ensure_layered_memory()
+        return _impl(self._profile_store, backup_path)
 
     def layered_compression(self, user_id: str = "") -> dict:
         """分层压缩的度量（v2.0.43）。
