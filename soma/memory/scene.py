@@ -315,6 +315,22 @@ class SceneStore(BaseMemoryStore):
                 pass
         return True
 
+    def evidence_refs(self, user_id: str = "") -> List[str]:
+        """返回所有场景引用的 L1 记忆 id（v2.0.43，分层压缩度量用）。
+
+        只做统计，不加载完整场景对象 —— `get_scenes` 有 LIMIT，不能用来算覆盖率。
+        """
+        rows = self._conn.execute(
+            "SELECT evidence_ids FROM scenes WHERE user_id = ?", (user_id,)
+        ).fetchall()
+        refs: List[str] = []
+        for r in rows:
+            try:
+                refs.extend(json.loads(r["evidence_ids"] or "[]"))
+            except (ValueError, TypeError):
+                continue
+        return refs
+
     def count(self, user_id: str = "") -> int:
         """返回场景总数"""
         if user_id:

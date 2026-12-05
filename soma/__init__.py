@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.42"
+    __version__ = "2.0.43"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -2336,6 +2336,18 @@ class SOMA:
 
     def __exit__(self, *args) -> None:
         self.close()
+
+    def layered_compression(self, user_id: str = "") -> dict:
+        """分层压缩的度量（v2.0.43）。
+
+        > 「为道日损。损之又损，以至于无为。」
+
+        回答一个问题：**记忆在提炼，还是在等比例膨胀？**
+
+        返回 tiers / compression_ratio / coverage / note 四组信息。
+        这一版只度量、不删数据 —— 先把尺子立起来。
+        """
+        return self._agent.memory.layered_compression_stats(user_id=user_id)
 
     @property
     def stats(self) -> dict:

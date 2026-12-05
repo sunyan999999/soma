@@ -178,6 +178,20 @@ class ProfileStore(BaseMemoryStore):
         self._conn.commit()
         return True
 
+    def source_scene_refs(self, user_id: str = "") -> List[str]:
+        """返回所有画像条目引用的 L2 场景 id（v2.0.43，分层压缩度量用）。"""
+        rows = self._conn.execute(
+            "SELECT source_scene_ids FROM profile_entries WHERE user_id = ?",
+            (user_id,),
+        ).fetchall()
+        refs: List[str] = []
+        for r in rows:
+            try:
+                refs.extend(json.loads(r["source_scene_ids"] or "[]"))
+            except (ValueError, TypeError):
+                continue
+        return refs
+
     def count(self, user_id: str = "") -> int:
         """返回画像条目数"""
         if user_id:

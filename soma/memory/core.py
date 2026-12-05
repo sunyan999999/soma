@@ -555,6 +555,92 @@ class MemoryCore:
     def __exit__(self, *args) -> None:
         self.close()
 
+    def layered_compression_stats(self, user_id: str = "") -> Dict[str, Any]:
+        """分层压缩的度量（v2.0.43）。
+
+        > 「为道日损。损之又损，以至于无为。」——《道德经》48 章
+
+        ## 这一版不删任何数据
+
+        它只回答一个问题：**我的记忆在提炼，还是在等比例膨胀？**
+
+        L1（情节）→ L2（场景）→ L3（画像）本来就是一条压缩链，但此前没有
+        任何指标能说明压缩是否真的发生。没有度量就直接「损」，等于蒙着眼睛
+        删数据 —— 这一版先把尺子立起来。
+
+        Args:
+            user_id: 只统计某用户的分层；空串 = 全库（L1 的 count 不分用户）
+
+        Returns:
+            {
+              "tiers": {"L1": 1200, "L2": 35, "L3": 12},
+              "compression_ratio": {"L1_to_L2": 34.3, "L2_to_L3": 2.9},
+              "coverage": {
+                  "L1_covered": 980, "L1_uncovered": 220, "L1_rate": 0.817,
+                  "L2_covered_by_L3": 20, "L2_rate": 0.571,
+              },
+              "note": "...",
+            }
+
+        ⚠️ `L1_covered` 是「被场景引用过的记忆 id 去重计数」。如果被引用的
+        记忆后来被删除，这里会略微高估 —— 对「是否在提炼」的判断无影响。
+        """
+        l1_total = self.episodic.count()
+        l2_total = self.scene_store.count(user_id) if self.scene_store else 0
+        l3_total = self.profile_store.count(user_id) if self.profile_store else 0
+
+        covered_l1: set = set()
+        covered_l2: set = set()
+        if self.scene_store:
+            covered_l1 = set(self.scene_store.evidence_refs(user_id))
+        if self.profile_store:
+            covered_l2 = set(self.profile_store.source_scene_refs(user_id))
+
+        l1_covered = min(len(covered_l1), l1_total) if l1_total else 0
+        l2_covered = min(len(covered_l2), l2_total) if l2_total else 0
+        l1_rate = round(l1_covered / l1_total, 3) if l1_total else 0.0
+        l2_rate = round(l2_covered / l2_total, 3) if l2_total else 0.0
+
+        ratio_l1_l2 = round(l1_total / l2_total, 1) if l2_total else 0.0
+        ratio_l2_l3 = round(l2_total / l3_total, 1) if l3_total else 0.0
+
+        if l1_total and not l2_total:
+            # v2.0.43：mock 模式下**永远不会**产出 L2/L3。
+            # `SceneExtractor._default_extract` 在无 LLM 时返回空列表 ——
+            # CLI（SOMA_LLM 默认 mock）、测试、benchmark 都走这条路。
+            # 不说明的话，用户会以为分层坏了。
+            if getattr(self.config, "llm_model", "") == "mock":
+                note = (f"{l1_total} 条情节记忆未被概括。当前是 **mock 模式**"
+                        f"（无 LLM），场景提取被跳过 —— 这是预期行为，"
+                        f"不是分层故障。用真实 LLM 才会产出 L2/L3。")
+            else:
+                note = (f"{l1_total} 条情节记忆尚未被任何场景概括 —— "
+                        f"分层提炼还没开始，或捕获阈值尚未达到。")
+        elif l1_total >= 50 and l1_rate < 0.3:
+            note = (f"只有 {l1_rate:.0%} 的情节记忆被场景覆盖，"
+                    f"{l1_total - l1_covered} 条是孤岛 —— 提炼在发生，但覆盖面窄。")
+        elif l2_total and not l3_total:
+            note = (f"{l2_total} 个场景尚未沉淀出画像 —— L3 还空着。")
+        else:
+            note = (f"L1→L2 压缩 {ratio_l1_l2}:1，L2→L3 压缩 {ratio_l2_l3}:1，"
+                    f"情节覆盖 {l1_rate:.0%}。")
+
+        return {
+            "tiers": {"L1": l1_total, "L2": l2_total, "L3": l3_total},
+            "compression_ratio": {
+                "L1_to_L2": ratio_l1_l2,
+                "L2_to_L3": ratio_l2_l3,
+            },
+            "coverage": {
+                "L1_covered": l1_covered,
+                "L1_uncovered": max(0, l1_total - l1_covered),
+                "L1_rate": l1_rate,
+                "L2_covered_by_L3": l2_covered,
+                "L2_rate": l2_rate,
+            },
+            "note": note,
+        }
+
     def stats(self) -> Dict[str, int]:
         result = {
             "episodic": self.episodic.count(),
