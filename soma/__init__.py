@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.41"
+    __version__ = "2.0.42"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -130,6 +130,8 @@ class SOMA:
         # `("fact",)`（默认）—— relation 边只参与图扩展，不注入；
         # `None` —— 回到 2.0.36 行为（不过滤）。
         semantic_inject_kinds: Optional[tuple] = ("fact",),
+        # v2.0.42：知止不殆 —— 收益递减时停止检索（三个条件同时满足才停）
+        activation_early_stop: bool = True,
         # v2.0.16: 注入外部嵌入器（通常来自 get_shared_embedder()），使多个实例
         # 复用同一份 ONNX 会话，不再随实例数各自占用原生内存。
         # 注入的实例由调用方管理生命周期 —— 本实例 close() 不会释放它。
@@ -189,6 +191,7 @@ class SOMA:
             default_top_k=top_k,
             warmup_on_init=warmup_on_init,
             semantic_inject_kinds=semantic_inject_kinds,
+            activation_early_stop=activation_early_stop,
             orchestration_mode=orchestration_mode,
             orchestration_top_k=orchestration_top_k,
             orchestration_consensus=orchestration_consensus,

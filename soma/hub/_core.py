@@ -26,10 +26,32 @@ class ActivationHub:
         ranker=None,
         conflict_detector=None,
         frame_detector=None,
+        early_stop: bool = True,
+        min_foci: int = 1,
+        saturation_ratio: float = 2.0,
+        weight_ratio: float = 0.5,
     ):
         self.top_k = top_k
         self.threshold = threshold
         self.mmr_lambda = mmr_lambda
+        # ── v2.0.42：知止不殆 —— 收益递减时停止检索 ──────────────
+        #
+        # 「知足不辱，知止不殆，可以长久。」——《道德经》44 章
+        #
+        # 多焦点激活时，每多查一个 focus 就多付一次检索成本（32k 库上
+        # 单次 200~300ms）。当候选池已经饱和、且剩余 focus 的权重明显
+        # 更低时，继续查的边际收益趋近于零 —— 该停就停。
+        #
+        # 三个条件必须**同时**满足才停（缺一个都不停）：
+        #   1. 已处理 focus 数 ≥ min_foci
+        #   2. 候选数 ≥ top_k × saturation_ratio（池子已满）
+        #   3. 当前 focus 权重 < 最高权重 × weight_ratio（明显更低）
+        self.early_stop = early_stop
+        self.min_foci = min_foci
+        self.saturation_ratio = saturation_ratio
+        self.weight_ratio = weight_ratio
+        # 最近一次激活的停止信息
+        self.last_activation_meta: Dict = {}
         self.retriever = retriever or MemoryRetriever(memory_core)
         self.scorer = scorer or RelevanceScorer()
         self.ranker = ranker or MMRRanker(mmr_lambda)
@@ -42,10 +64,18 @@ class ActivationHub:
         # 最近一次激活检测到的冲突对
         self.last_conflicts: List[Tuple[ActivatedMemory, ActivatedMemory, float]] = []
 
-    def activate(self, foci: List[Focus], user_id: str = "", laws=None,
-                 agent_id: str = "", group_id: str = "",
-                 max_age_days: Optional[float] = None,
-                 threshold: Optional[float] = None) -> List[ActivatedMemory]:
+    def activate(self, foci, user_id="", laws=None, agent_id="", group_id="",
+                 max_age_days=None, threshold=None) -> List[ActivatedMemory]:
+        """双向激活（接口不变）。早停逻辑与指标见 `activate_with_meta`。"""
+        return self.activate_with_meta(
+            foci, user_id=user_id, laws=laws, agent_id=agent_id,
+            group_id=group_id, max_age_days=max_age_days, threshold=threshold,
+        )[0]
+
+    def activate_with_meta(self, foci: List[Focus], user_id: str = "", laws=None,
+                           agent_id: str = "", group_id: str = "",
+                           max_age_days: Optional[float] = None,
+                           threshold: Optional[float] = None):
         """双向激活：对每个 Focus 查询 MemoryCore，全局合并排序。
 
         1. 每个 Focus 过取 top_k * 2 条结果
@@ -69,7 +99,23 @@ class ActivationHub:
         """
         candidates: Dict[str, list] = {}
 
-        for focus in foci:
+        # v2.0.42：按权重降序处理 —— 高权重必然先查，早停只会跳过尾部
+        ordered = sorted(foci, key=lambda f: f.weight, reverse=True)
+        top_weight = ordered[0].weight if ordered else 0.0
+        processed = 0
+        stopped_early = False
+        stop_reason = ""
+
+        for idx, focus in enumerate(ordered):
+            if self._should_stop_early(idx, len(candidates), focus.weight, top_weight):
+                stopped_early = True
+                stop_reason = (
+                    f"候选已达 {len(candidates)} 条（≥ top_k×{self.saturation_ratio}），"
+                    f"剩余 {len(ordered) - idx} 个焦点权重低于阈值的 "
+                    f"{self.weight_ratio:.0%}，边际收益递减，停止检索"
+                )
+                break
+
             results = self.retriever.retrieve(
                 focus, top_k=self.top_k * 2, user_id=user_id,
                 agent_id=agent_id, group_id=group_id,
@@ -86,6 +132,7 @@ class ActivationHub:
                     prev_am, count = candidates[mid]
                     prev_am.activation_score += score * 0.5
                     candidates[mid] = [prev_am, count + 1]
+            processed += 1
 
         all_activated = [entry[0] for entry in candidates.values()]
         # 次键用 memory.id：分数并列时 SQL 能保证检索顺序，但这里再排一次序，
@@ -125,7 +172,41 @@ class ActivationHub:
         if laws:
             self._backward_propagate(results, laws)
 
-        return results
+        # v2.0.42：把「查了几个、跳了几个、为什么停」记下来
+        meta = {
+            "foci_total": len(ordered),
+            "foci_processed": processed,
+            "foci_skipped": len(ordered) - processed,
+            "stopped_early": stopped_early,
+            "stop_reason": stop_reason,
+            "candidates": len(candidates),
+            "returned": len(results),
+            "early_stop_enabled": self.early_stop,
+        }
+        self.last_activation_meta = meta
+        return results, meta
+
+    def _should_stop_early(
+        self, index: int, n_candidates: int, weight: float, top_weight: float,
+    ) -> bool:
+        """收益递减时停止检索（v2.0.42）。
+
+        三个条件**同时**成立才停 —— 任一不满足都继续查：
+
+        1. `index >= min_foci`：至少处理过 min_foci 个焦点
+        2. `n_candidates >= top_k * saturation_ratio`：候选池已饱和
+        3. `weight < top_weight * weight_ratio`：当前焦点权重明显更低
+
+        第 3 条是安全阀：因为按权重降序处理，`top_weight` 是本次最高的。
+        只跳过「明显不如主要焦点」的尾部，不碰任何可能贡献关键记忆的高权重焦点。
+        """
+        if not self.early_stop:
+            return False
+        if index < max(1, int(self.min_foci)):
+            return False
+        if n_candidates < self.top_k * self.saturation_ratio:
+            return False
+        return weight < top_weight * self.weight_ratio
 
     def _backward_propagate(self, activated: List[ActivatedMemory], laws) -> None:
         """记忆→焦点反向传播：高激活记忆的领域标签映射到思维规律。

@@ -280,6 +280,11 @@ class SOMA_Agent:
             self.memory,
             top_k=top_k,
             threshold=threshold,
+            # v2.0.42：知止不殆的四个参数
+            early_stop=getattr(config, "activation_early_stop", True),
+            min_foci=getattr(config, "activation_min_foci", 1),
+            saturation_ratio=getattr(config, "activation_saturation_ratio", 2.0),
+            weight_ratio=getattr(config, "activation_weight_ratio", 0.5),
         )
 
         # 元认知进化器（持久化到 dashboard_data）

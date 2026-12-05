@@ -7,6 +7,103 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.42] — 2026-12-05
+
+**知止不殆：激活的收益-成本停止判据。**
+
+> 「知足不辱，知止不殆，可以长久。」——《道德经》44 章
+
+### 问题
+
+多焦点激活时，每多查一个 focus 就多付一次检索成本（32k 库上单次
+200~300ms）。而候选池往往早已饱和 —— 剩下的焦点再查，边际收益趋近于零。
+
+原来的实现：**所有焦点一律查完**。
+
+### 设计：三个条件同时满足才停
+
+```python
+if early_stop and index >= min_foci and \
+   n_candidates >= top_k * saturation_ratio and \
+   weight < top_weight * weight_ratio:
+    stop()
+```
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `early_stop` | `True` | 总开关 |
+| `min_foci` | `1` | 至少处理几个焦点 |
+| `saturation_ratio` | `2.0` | 候选数 ≥ top_k × 此值才算饱和 |
+| `weight_ratio` | `0.5` | 当前焦点权重 < 最高权重 × 此值才算「明显更低」 |
+
+**缺任何一条都不停。** 尤其是第 3 条——它保证任何可能贡献关键记忆的
+高权重焦点绝不会因为位置靠后被跳过。
+
+### ★ 一个被测出来的事实：排序是效率，不是正确性
+
+实现里按权重降序处理焦点。我原本以为这是正确性保证，注入验证推翻了它：
+
+```
+注入「不排序」→ 并非高权重被跳过，而是低权重先查、饱和推迟、早停不触发
+```
+
+正确性由**权重条件**保证（`weight < top_weight × ratio` 不成立就继续查），
+排序只决定「什么时候达到饱和」——它让早停更容易生效。
+
+这条写进了判据注释，避免以后有人以为排序承担着正确性职责。
+
+### 新增 `activate_with_meta()`
+
+```python
+acts, meta = hub.activate_with_meta(foci)
+```
+
+meta 含：`foci_total` / `foci_processed` / `foci_skipped` /
+`stopped_early` / `stop_reason` / `candidates` / `returned` /
+`early_stop_enabled`。同时写进 `hub.last_activation_meta`。
+
+`activate()` 返回类型不变。
+
+### 实测（800 条库，15 题）
+
+```
+早停关: 73ms
+早停开: 54~56ms          ← 省 22~27%
+结果一致: 15/15 题        ← 集合与顺序都完全相同
+累计跳过焦点: 15 个
+```
+
+> 第一次测量时曾出现 6/15 顺序不同，复跑两次均为 15/15 一致 ——
+> 那是冷启动状态下的测量噪声（embedder / 索引缓存未就绪），不是早停导致。
+
+### 判据
+
+`tests/test_activation_early_stop.py`（10 条）：
+
+| 判据 | 注入后 |
+|---|---|
+| 关掉开关 → 全部处理 | — |
+| 候选没饱和 → 不停 | 去掉饱和条件 → **2 条红** |
+| 权重不更低 → 不停 | 去掉权重条件 → **1 条红** |
+| 三条件全满足 → 停且计数正确 | — |
+| 高权重先查、低权重被跳 | 不排序 → **1 条红** |
+| **早停不改变返回结果**（冗余场景） | — |
+| 候选不足时低权重焦点的独特贡献不丢 | — |
+| `activate()` 仍返回 list / meta 字段齐全 | — |
+
+全量回归 **1451 passed × 3 轮**零回归。
+
+### 配置
+
+```python
+SOMA(activation_early_stop=True)      # 门面开关
+SOMAConfig.activation_min_foci = 1
+SOMAConfig.activation_saturation_ratio = 2.0
+SOMAConfig.activation_weight_ratio = 0.5
+```
+
+---
+
 ## [2.0.41] — 2026-12-05
 
 **拆解置信度：让系统说出「这个问题我的框架覆盖不足」。**

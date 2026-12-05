@@ -68,6 +68,13 @@ class SOMAConfig(BaseModel):
     # 2.0.36 行为）。`relation` 是导航/关联边，仍参与图扩展但不进 prompt。
     # 见 docs/guides/namespace-convention_zh.md 与 plan-v2.0.37。
     semantic_inject_kinds: Optional[tuple] = ("fact",)
+    # v2.0.42：知止不殆 —— 收益递减时停止检索。
+    # 三个条件同时满足才停（min_foci / 候选饱和 / 权重明显更低）。
+    # 见 ActivationHub._should_stop_early。
+    activation_early_stop: bool = True
+    activation_min_foci: int = 1
+    activation_saturation_ratio: float = 2.0
+    activation_weight_ratio: float = 0.5
 
     # SQLite 内存映射大小（字节，v2.0.17）
     # 0 = 禁用。历史硬编码 256MB 会让每个连接把整个库映射进进程 RSS —— Linux 上
