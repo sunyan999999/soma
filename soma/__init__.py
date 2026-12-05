@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.44"
+    __version__ = "2.0.45"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -1961,17 +1961,36 @@ class SOMA:
             )
 
     def _recent_memories_for_capture(self, user_id: str) -> List[Dict]:
-        """给场景提取器取近期情节记忆（2026-11-17）。
+        """给场景提取器取**游标之后**的情节记忆（v2.0.45 改增量）。
 
-        `CapturePipeline` 不持有 episodic store（它只管场景/画像存储），
-        所以记忆来源要由外部喂。取该用户最近 N 条 —— N 按 warmup 门槛
-        放大 4 倍，保证攒够一次触发的素材。
+        ## 为什么从「最近 N 条」改成「游标之后」
+
+        2.0.43 实测：30 条同主题记忆只覆盖了 20 条（67%）。
+
+        根因是这里原来的取法：
+
+            limit = max(warmup * 4, 20) = 20
+            list_memories(order_by="recent", limit=20)
+
+        永远只看**最近 20 条**。一次性写入 30 条时，早写的 10 条永远进不了
+        窗口 —— 之后越写越远，它们就永久成了孤岛。
+
+        改成按 `rowid` 正序、从上次的游标继续：写入多少，最终就能覆盖多少。
+        单次仍受 limit 约束（避免一次喂给 LLM 太多），但**下一批会接着上次
+        的位置继续**，而不是重新取最近 20 条。
 
         `user_id` 为空串时不过滤（单租户常态），与 `list_memories` 同一约定。
         """
+        uid = user_id or ""
         limit = max(int(self._config.scene_extraction_warmup) * 4, 20)
-        memories = self._agent.memory.episodic.list_memories(
-            user_id=user_id or "", limit=limit, order_by="recent",
+        # 游标存在分层存储里。直接调用本方法（而非经由 capture 管道）时，
+        # 分层组件可能还没初始化 —— 这里补一次。
+        if self._scene_store is None:
+            self._ensure_layered_memory()
+        cursor = self._scene_store.capture_cursor(uid) if self._scene_store else 0
+
+        pairs = self._agent.memory.episodic.list_since_rowid(
+            user_id=uid, after_rowid=cursor, limit=limit,
         )
         return [
             {
@@ -1979,8 +1998,10 @@ class SOMA:
                 "content": m.content,
                 "importance": m.importance,
                 "timestamp": m.timestamp,
+                # 管道处理成功后用它推进游标（见 CapturePipeline._capture_locked）
+                "_rowid": rowid,
             }
-            for m in memories
+            for rowid, m in pairs
         ]
 
     def enable_layered_memory(

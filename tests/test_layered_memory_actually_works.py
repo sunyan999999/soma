@@ -315,7 +315,10 @@ class TestSomaProviderWiring:
     def test_provider_reads_from_episodic(self, tmp_path):
         s = _soma(tmp_path)
         try:
-            s.remember("provider 直读取证", user_id="u9", importance=0.9)
+            # v2.0.45：必须关自动捕获。provider 改成游标版后，
+            # remember 触发的自动捕获会推进游标，这里就拿不到记忆了。
+            s.remember("provider 直读取证", user_id="u9", importance=0.9,
+                       auto_capture=False)
             mems = s._recent_memories_for_capture("u9")
             assert mems, "provider 取不到记忆"
             assert any("provider 直读取证" in m["content"] for m in mems)

@@ -738,6 +738,40 @@ class EpisodicStore(BaseMemoryStore):
                 continue      # 单行坏数据不能拖垮整页（与 query_by_filters 一致）
         return out
 
+    def list_since_rowid(
+        self, *, user_id: str = "", after_rowid: int = 0, limit: int = 50,
+    ):
+        """按 rowid 升序返回游标之后最多 limit 条（v2.0.45）。
+
+        与 `list_memories(order_by="recent")` 的区别：那是「翻给用户看」，
+        按时间倒序；这条服务于**增量捕获**，按插入顺序正序，保证
+        「上次处理到哪，这次从那里继续」，不会因为新写入而漏掉早期的。
+
+        Returns:
+            [(rowid, MemoryUnit), ...]，rowid 用于推进捕获游标。
+        """
+        sql = "SELECT rowid AS _cursor_rowid, * FROM episodic_memories WHERE rowid > ?"
+        params: List[Any] = [int(after_rowid)]
+        if user_id:
+            sql += " AND user_id = ?"
+            params.append(user_id)
+        sql += " ORDER BY rowid ASC LIMIT ?"
+        params.append(max(1, int(limit)))
+
+        try:
+            rows = self._conn.execute(sql, params).fetchall()
+        except sqlite3.Error:
+            _log.warning("list_since_rowid 查询失败", exc_info=True)
+            return []
+
+        out = []
+        for row in rows:
+            try:
+                out.append((int(row["_cursor_rowid"]), self._row_to_memory(row)))
+            except Exception:
+                continue
+        return out
+
     def update(
         self,
         memory_id: str,

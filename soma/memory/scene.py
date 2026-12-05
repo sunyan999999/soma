@@ -78,6 +78,14 @@ class SceneStore(BaseMemoryStore):
         # ★ 2026-11-18: 跨进程捕获租约（见 try_begin_capture 的说明）
         self._conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS capture_cursor (
+                user_id TEXT PRIMARY KEY,
+                last_rowid INTEGER NOT NULL DEFAULT 0
+            )
+            """
+        )
+        self._conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS capture_lease (
                 user_id TEXT PRIMARY KEY,
                 owner TEXT NOT NULL DEFAULT '',
@@ -95,6 +103,24 @@ class SceneStore(BaseMemoryStore):
             )
         except sqlite3.OperationalError:
             pass
+        self._conn.commit()
+
+    def capture_cursor(self, user_id: str = "") -> int:
+        """返回该用户已捕获到哪条 L1（rowid），0 = 还没开始（v2.0.45）。"""
+        row = self._conn.execute(
+            "SELECT last_rowid FROM capture_cursor WHERE user_id = ?",
+            (user_id or "",),
+        ).fetchone()
+        return int(row["last_rowid"]) if row else 0
+
+    def set_capture_cursor(self, user_id: str, rowid: int) -> None:
+        """推进捕获游标（只增不减，避免并发回退）。"""
+        self._conn.execute(
+            "INSERT INTO capture_cursor (user_id, last_rowid) VALUES (?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET "
+            "last_rowid = MAX(last_rowid, excluded.last_rowid)",
+            (user_id or "", int(rowid)),
+        )
         self._conn.commit()
 
     def try_advance_profile_marker(

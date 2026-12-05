@@ -41,6 +41,50 @@ class CaptureConfig:
 
 # ── 提取器接口 ──
 
+def _map_evidence_ids(
+    scenes: List[Dict], memories: List[Dict],
+) -> List[Dict]:
+    """把 LLM 返回的**序号**映射成真实记忆 id（v2.0.45）。
+
+    ## 这是个静默了很久的 bug
+
+    prompt 里要求 `evidence_ids` 用「记忆序号如 1、2」，但
+    `_parse_response` 直接把它原样存进了 `scenes.evidence_ids`。
+
+    实测（3 条记忆）：
+
+        L1 真实 id:  c367fed3c0a14ce687635c4575221edd
+        evidence_ids: ['1']        ← 序号，不是 id
+
+    后果有两层：
+
+    1. **场景与记忆的关联是断的** —— 从 L2 追不回任何 L1。
+    2. **`layered_compression()` 的覆盖率算错了** —— 它统计
+       「evidence_ids 去重后的个数」。9 条记忆产生序号 1~9，去重后
+       9 个，看起来像 100% 覆盖；30 条（窗口 20）产生 1~20，去重 20 个，
+       看起来像 67%。**那个 67% 不是覆盖率，是序号个数。**
+
+    映射规则：先按「1 起序号」查表；查不到就当作已经是真实 id 保留
+    （有些模型会直接返回 id）。
+    """
+    if not memories:
+        return scenes
+
+    id_by_ordinal = {
+        str(i + 1): (m.get("id") or "") for i, m in enumerate(memories)
+    }
+    for scene in scenes:
+        mapped: List[str] = []
+        for raw in scene.get("evidence_ids", []):
+            key = str(raw).strip()
+            if not key:
+                continue
+            mapped.append(id_by_ordinal.get(key, key))
+        # 去重且保序
+        scene["evidence_ids"] = list(dict.fromkeys(m for m in mapped if m))
+    return scenes
+
+
 class SceneExtractor:
     """场景提取器 — 从多条情节记忆中提取场景块。
     默认使用 LLM（通过 SOMA_Agent._call_llm），也支持 Mock 用于测试。"""
@@ -382,6 +426,21 @@ class CapturePipeline:
         #   冷却；自动链路（on_new_memory 传 force=False）走完整跨进程冷却。
         return self.capture_from_memories(memories, user_id=uid, force=force)
 
+    def _advance_cursor(self, uid: str, memories: List[Dict]) -> None:
+        """把捕获游标推进到这批记忆的最大 rowid（v2.0.45）。
+
+        只在「这批确实被 LLM 看过」时调用 —— 异常分支不调用，
+        下次会重试同一批。
+        """
+        rowids = [m.get("_rowid") for m in memories
+                  if isinstance(m.get("_rowid"), int)]
+        if not rowids:
+            return
+        try:
+            self._scene_store.set_capture_cursor(uid, max(rowids))
+        except Exception as exc:   # 游标推进失败不影响本次结果
+            _log.warning("推进捕获游标失败: %s", exc)
+
     def capture_from_memories(
         self, memories: List[Dict], user_id: str = "", force: bool = False,
     ) -> int:
@@ -456,7 +515,14 @@ class CapturePipeline:
                 "extracted": 0, "created": 0, "skipped": 0,
                 "reason": "empty_extract", "error": None,
             }
+            # v2.0.45：LLM 说这批没有可提取的场景 —— 但记忆已经被看过了，
+            # 推进游标，否则每次都会重复喂同一批。
+            self._advance_cursor(uid, memories)
             return 0
+
+        # v2.0.45：把 LLM 返回的序号映射成真实记忆 id。
+        # 放在管道里而不是 extractor 里 —— 否则任何自定义 extractor 都会绕过。
+        extracted = _map_evidence_ids(extracted, memories)
 
         created = 0
         before_count = self._scene_store.count(uid)
@@ -498,6 +564,8 @@ class CapturePipeline:
         self._total_scenes_created[uid] = (
             self._total_scenes_created.get(uid, 0) + created
         )
+        # v2.0.45：这批处理完了，推进游标（下次从更后面继续）
+        self._advance_cursor(uid, memories)
 
         # 更新 warmup 阈值
         if created > 0 and uid in self._warmup_threshold:

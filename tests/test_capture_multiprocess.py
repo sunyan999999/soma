@@ -318,9 +318,25 @@ class TestCaptureDetail:
         s.close()
 
     def test_no_new_reason(self, soma):
-        """自动捕获过了，再手动调 → no_new（不是失败）。"""
-        soma.remember("第一条", user_id="u1", importance=0.7)
-        assert soma._scene_store.count("u1") >= 1
+        """提取到了内容但标题全部已存在 → no_new（不是失败）。
+
+        ★ v2.0.45 语义变化：provider 改成增量游标后，「同一批记忆被重复
+        处理」这件事本身不再发生（游标推进了），所以 `no_new` 现在只在
+        「提取出的场景标题与已有重复」时出现。这里构造那个场景。
+        """
+        class _FixedTitleExtractor:
+            def extract(self, memories, existing_titles):
+                return [{"title": "已存在的标题", "summary": "s",
+                         "evidence_ids": ["1"], "importance": 0.6}]
+
+        # 先放一个同名场景
+        soma._ensure_layered_memory()
+        soma._scene_store.add_scene(user_id="u1", title="已存在的标题",
+                                    summary="旧", evidence_ids=[])
+        soma._capture_pipeline._scene_extractor = _FixedTitleExtractor()
+
+        soma.remember("第一条", user_id="u1", importance=0.7,
+                      auto_capture=False)
         assert soma.capture_scenes(user_id="u1", force=True) == 0
         d = soma.get_last_capture_detail("u1")
         assert d["reason"] == "no_new", f"原因不对：{d}"
