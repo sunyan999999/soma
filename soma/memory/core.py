@@ -203,6 +203,7 @@ class MemoryCore:
             keywords, top_k * 3, user_id=user_id,
             agent_id=agent_id, group_id=group_id,
             max_age_days=max_age_days,
+            include_global=True,   # v2.0.49：公共知识对带 user 的查询也应可见
         )
         kw_rank = {mem.id: i + 1 for i, mem in enumerate(kw_results)}
         kw_mem = {mem.id: mem for mem in kw_results}
@@ -215,6 +216,7 @@ class MemoryCore:
                 graph_keywords, top_k * 2, user_id=user_id,
                 agent_id=agent_id, group_id=group_id,
                 max_age_days=max_age_days,
+                include_global=True,
             )
             graph_kw_rank = {mem.id: i + 1 for i, mem in enumerate(gk_results)}
             graph_kw_mem = {mem.id: mem for mem in gk_results}
@@ -350,6 +352,7 @@ class MemoryCore:
                 fts_keywords, top_k, user_id=user_id,
                 agent_id=agent_id, group_id=group_id,
                 max_age_days=max_age_days,
+                include_global=True,
             )
             for mem in episodic_results:
                 matched = [kw for kw in all_keywords if kw.lower() in mem.content.lower()]
@@ -410,6 +413,7 @@ class MemoryCore:
                 analogy_results = self.episodic.query_by_keywords(
                     analogy_kw, top_k=3, user_id=user_id,
                     agent_id=agent_id, group_id=group_id,
+                    include_global=True,
                 )
                 for mem in analogy_results:
                     activated.append(
@@ -555,6 +559,38 @@ class MemoryCore:
     def __exit__(self, *args) -> None:
         self.close()
 
+    def _ensure_layered_stores(self) -> None:
+        """按需打开分层存储（v2.0.49）。
+
+        ## 为什么需要
+
+        分层组件是**懒初始化**的：`SOMA` 只在 `_ensure_layered_memory()` 时
+        才 `attach_stores`。一个刚创建、还没触发过捕获的实例直接调
+        `layered_compression_stats()`，会读到 `scene_store is None`，
+        于是报告 `L2=0, L3=0` —— 而磁盘上其实有几十条场景和画像。
+
+        下游实测踩过：新进程里读到 `{"L1": 33334, "L2": 0, "L3": 0}`，
+        note 还写着「分层提炼还没开始」，查了 scenes.db 才发现数据都在。
+
+        这里只打开**只读用途**的存储；写入路径仍然由 SOMA 的
+        `_ensure_layered_memory()` 负责（它还要建 CapturePipeline）。
+        """
+        persist = getattr(self.config, "episodic_persist_dir", None)
+        if persist is None:
+            return
+        if self.scene_store is None:
+            try:
+                from soma.memory.scene import SceneStore
+                self.scene_store = SceneStore(persist)
+            except Exception:      # 打不开就当没有，不阻断统计
+                self.scene_store = None
+        if self.profile_store is None:
+            try:
+                from soma.memory.profile import ProfileStore
+                self.profile_store = ProfileStore(persist)
+            except Exception:
+                self.profile_store = None
+
     def layered_compression_stats(self, user_id: str = "") -> Dict[str, Any]:
         """分层压缩的度量（v2.0.43）。
 
@@ -585,6 +621,9 @@ class MemoryCore:
         ⚠️ `L1_covered` 是「被场景引用过的记忆 id 去重计数」。如果被引用的
         记忆后来被删除，这里会略微高估 —— 对「是否在提炼」的判断无影响。
         """
+        # v2.0.49：先确保分层存储已打开，否则新进程里会误报 L2/L3=0
+        self._ensure_layered_stores()
+
         l1_total = self.episodic.count()
         l2_total = self.scene_store.count(user_id) if self.scene_store else 0
         l3_total = self.profile_store.count(user_id) if self.profile_store else 0

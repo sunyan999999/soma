@@ -606,6 +606,14 @@ SEMANTIC_RECALL_PAIRS = [
 ]
 
 
+# v2.0.49：基准写入的专用 user_id。
+#
+# 原来这些测试记忆全写进全局区（user_id=''），每跑一次就往公共知识库
+# 塞 30 条「延迟测试记忆 / 去重测试」。下游每次跑完都要手动清理，
+# 否则「全局区健康度」巡检一直报警。
+_BENCHMARK_USER = "_benchmark"
+
+
 def run_memory_benchmark(agent) -> MemoryBenchmark:
     """运行记忆维度基准测试"""
     bm = MemoryBenchmark()
@@ -625,11 +633,13 @@ def run_memory_benchmark(agent) -> MemoryBenchmark:
     recall_hits = 0
     test_memory_ids = []
     for original, paraphrase in SEMANTIC_RECALL_PAIRS:
-        mid = agent.remember(original, {"domain": "基准测试", "type": "理论"}, importance=0.8)
+        mid = agent.remember(original, {"domain": "基准测试", "type": "理论"},
+                             importance=0.8, user_id=_BENCHMARK_USER)
         test_memory_ids.append(mid)
     time.sleep(0.2)
     for mid, (original, paraphrase) in zip(test_memory_ids, SEMANTIC_RECALL_PAIRS):
-        results = agent.query_memory(paraphrase, top_k=adaptive_top_k)
+        results = agent.query_memory(paraphrase, top_k=adaptive_top_k,
+                                     user_id=_BENCHMARK_USER)
         found = any(r.get("memory_id") == mid for r in results)
         if found:
             recall_hits += 1
@@ -649,10 +659,16 @@ def run_memory_benchmark(agent) -> MemoryBenchmark:
 
     # 2. 写入延迟
     latencies = []
+    latency_ids = []
     for i in range(20):
         t0 = time.perf_counter()
-        agent.remember(f"延迟测试记忆 #{i} — 这是一个用于测量写入性能的测试条目",
-                       {"domain": "基准测试", "type": "延迟测试"}, importance=0.3)
+        mid = agent.remember(
+            f"延迟测试记忆 #{i} — 这是一个用于测量写入性能的测试条目",
+            {"domain": "基准测试", "type": "延迟测试"}, importance=0.3,
+            user_id=_BENCHMARK_USER,
+        )
+        if mid:
+            latency_ids.append(mid)
         latencies.append((time.perf_counter() - t0) * 1000)
     bm.avg_insert_latency_ms = round(sum(latencies) / len(latencies), 2)
     details["insert_latency_samples"] = len(latencies)
@@ -661,14 +677,22 @@ def run_memory_benchmark(agent) -> MemoryBenchmark:
     # 3. 查询延迟（v2.0.12: 采样前预热一次丢弃，吸收基准自身插入触发的索引重建，
     #    避免把 2.3万条 HNSW 全量重建（~5s）计入 query 延迟，测量稳定态真实延迟）
     try:
-        agent.query_memory("延迟测试 性能 写入", top_k=5)
+        agent.query_memory("延迟测试 性能 写入", top_k=5,
+                           user_id=_BENCHMARK_USER)
     except Exception:
         pass
     q_latencies = []
     for _ in range(20):
         t0 = time.perf_counter()
-        agent.query_memory("延迟测试 性能 写入", top_k=5)
+        agent.query_memory("延迟测试 性能 写入", top_k=5,
+                           user_id=_BENCHMARK_USER)
         q_latencies.append((time.perf_counter() - t0) * 1000)
+    # v2.0.49：延迟测试写入的 20 条要清掉，不能留在库里
+    for mid in latency_ids:
+        try:
+            agent.memory.episodic.delete(mid)
+        except Exception:
+            pass
     bm.avg_query_latency_ms = round(sum(q_latencies) / len(q_latencies), 2)
     details["query_latency_p99_ms"] = round(sorted(q_latencies)[int(len(q_latencies) * 0.99)], 2)
 
@@ -680,9 +704,13 @@ def run_memory_benchmark(agent) -> MemoryBenchmark:
     # 5. 去重率 — 两次插入相同内容测试
     dedup_test_content = "基准去重测试专用标记:79af31e6-8c1d-4b4e-bf6c"
     before_dup = agent.memory.stats().get("episodic", 0)
-    mid_a = agent.remember(dedup_test_content, {"domain": "基准测试", "type": "去重测试"}, importance=0.5)
+    mid_a = agent.remember(dedup_test_content,
+                           {"domain": "基准测试", "type": "去重测试"},
+                           importance=0.5, user_id=_BENCHMARK_USER)
     after_first = agent.memory.stats().get("episodic", 0)
-    mid_b = agent.remember(dedup_test_content, {"domain": "基准测试", "type": "去重测试"}, importance=0.5)
+    mid_b = agent.remember(dedup_test_content,
+                           {"domain": "基准测试", "type": "去重测试"},
+                           importance=0.5, user_id=_BENCHMARK_USER)
     after_second = agent.memory.stats().get("episodic", 0)
     if mid_a == mid_b and after_first == after_second:
         bm.dedup_ratio = 1.0  # 完美去重

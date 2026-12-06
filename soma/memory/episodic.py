@@ -321,7 +321,13 @@ class EpisodicStore(BaseMemoryStore):
         agent_id: str = "",
         group_id: str = "",
         max_age_days: Optional[float] = None,
+        include_global: bool = False,
     ) -> List[MemoryUnit]:
+        """按关键词查情节记忆。
+
+        `include_global`（v2.0.49）：为 True 时同时包含 `user_id=''` 的
+        公共知识，见 `search_utils.fts5_keyword_search` 的说明。
+        """
         if not keywords:
             return []
 
@@ -345,6 +351,7 @@ class EpisodicStore(BaseMemoryStore):
             agent_id=agent_id,
             group_col="shared_group_id" if group_id else "",
             group_id=group_id,
+            include_global=include_global,
         )
 
     def query_by_vector(

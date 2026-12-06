@@ -7,6 +7,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.49] — 2026-12-06
+
+**情节记忆的全局知识通道 + 两个下游报上来的缺陷。**
+
+三条都来自 DSH 在 2.0.48 验证时的逐行核对。
+
+### 修复 1：情节记忆的全局知识对带 user 的查询不可见（功能缺口）
+
+语义三元组在 2.0.33 就支持 `include_global`，但**情节记忆的检索路径一直是
+单通道** —— `search_utils.py` 三处 SQL 都只有 `user_id = ?`：
+
+```
+:88   user_clause = f"AND t.{user_col} = ?"          ← FTS 路径
+:145  conditions.append(f"{user_col} = ?")           ← LIKE 路径
+:236  conditions.append(f"{user_col} = ?")           ← 纯 LIKE 回退
+```
+
+后果：`user_id=''` 的**公共知识库对所有带 user_id 的查询完全不可见**。
+
+下游为此自打补丁，并在 2.0.48 指出：
+
+> 删掉整套补丁，公共知识库（user_id='' 的文档）会从所有用户的检索里消失 ——
+> 这正是 2026-08-24 那次「隔离修太狠、知识检索也跟着没了」的老问题。
+
+修复：三条路径都加 `include_global`；`MemoryCore.query` 的四处调用传 `True`。
+
+```python
+# 带 user 的查询现在能同时命中：本人的行 + user_id='' 的公共知识
+AND (t.user_id = ? OR t.user_id = '')
+```
+
+**行为变化**：带 user_id 的召回会多出全局知识。这是设计意图，但下游应当知道。
+
+`include_global` 默认 `False` —— 直接调 store 层的调用方行为不变。
+
+### 修复 2：`layered_compression()` 在新进程里误报 0/0
+
+分层组件是懒初始化的。一个刚创建、还没触发过捕获的实例直接调用：
+
+```
+{"L1": 33334, "L2": 0, "L3": 0}   ← 磁盘上其实有 48 / 48
+note: "分层提炼还没开始"            ← 误导
+```
+
+下游因此查了 scenes.db 才发现数据都在。
+
+修复：`layered_compression_stats()` 内部先 `_ensure_layered_stores()`，
+只读地打开 SceneStore / ProfileStore（写入仍由 SOMA 的
+`_ensure_layered_memory()` 负责，它还要建 CapturePipeline）。
+
+### 修复 3：基准每次跑完往全局区写 30 条测试记忆
+
+`run_memory_benchmark` 的语义召回 / 延迟 / 去重测试都写 `user_id=''`：
+
+- 延迟测试 20 条「延迟测试记忆」**从来没清理过**
+- 下游每次跑完基准都要手动清，否则「全局区健康度」巡检一直报警
+
+修复：所有基准写入改用 `user_id="_benchmark"`，查询也用同一个；
+延迟测试的 20 条在测完后删除。
+
+实测：跑一次 memory benchmark，全局区新增 **0 条**。
+
+### 判据
+
+`tests/test_episodic_global_channel.py`（5 条）：
+
+| 判据 | 注入后 |
+|---|---|
+| 公共知识对任何用户可见（含短词 LIKE 路径） | 关掉 include_global → **3 条红** |
+| store 层 `include_global=False` 保持旧行为 | — |
+| **用户之间仍然隔离**（全局通道不能打穿隔离） | — |
+| user_id 留空不受影响 | — |
+
+另外 `layered_compression` 的懒初始化与基准隔离由既有测试覆盖。
+
+全量回归 **1535 passed × 3 轮**零回归。
+
+---
+
 ## [2.0.48] — 2026-12-06
 
 **P0 安全修复：`reason()` 跨用户召回记忆 —— 并给一条自检命令防复发。**

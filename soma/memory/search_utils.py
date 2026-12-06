@@ -34,8 +34,17 @@ def fts5_keyword_search(
     group_col: str = "",
     group_id: str = "",
     max_like_keywords: int = 3,
+    include_global: bool = False,
 ) -> List[Any]:
     """FTS5 trigram + LIKE 降级的双路径关键词搜索。
+
+    `include_global`（v2.0.49）：为 True 时，除了该用户自己的行，
+    **还包含 `user_id = ''` 的公共知识**。
+
+    为什么需要：语义三元组在 2.0.33 支持了 `include_global`，但这条情节
+    记忆的检索路径一直单通道 —— `user_id=''` 的公共知识库对带 user_id
+    的查询**完全不可见**。下游为此自打补丁，并指出删掉那套补丁会让公共
+    知识库从所有用户检索里消失（2026-08-24「隔离修太狠、知识检索也没了」）。
 
     路径1: FTS5 MATCH（≥3字关键词，毫秒级）
     路径2: LIKE 兜底（1-2字短关键词）
@@ -85,7 +94,10 @@ def fts5_keyword_search(
     user_clause = ""
     user_params: list = []
     if user_id:
-        user_clause = f"AND t.{user_col} = ?"
+        if include_global:
+            user_clause = f"AND (t.{user_col} = ? OR t.{user_col} = '')"
+        else:
+            user_clause = f"AND t.{user_col} = ?"
         user_params = [user_id]
 
     agent_clause = ""
@@ -142,7 +154,10 @@ def fts5_keyword_search(
             conditions.append(f"{time_col} >= ?")
             params.extend(time_params)
         if user_id:
-            conditions.append(f"{user_col} = ?")
+            if include_global:
+                conditions.append(f"({user_col} = ? OR {user_col} = '')")
+            else:
+                conditions.append(f"{user_col} = ?")
             params.append(user_id)
         if agent_id and group_id:
             conditions.append(f"({agent_col} = ? OR {group_col} = ?)")
@@ -201,6 +216,7 @@ def fts5_keyword_search(
             agent_id=agent_id,
             group_col=group_col,
             group_id=group_id,
+            include_global=include_global,
         )
 
     return results
@@ -224,6 +240,7 @@ def _like_only(
     agent_id: str = "",
     group_col: str = "",
     group_id: str = "",
+    include_global: bool = False,
 ) -> List[Any]:
     """纯 LIKE 搜索（无 FTS5 可用时）。"""
     conditions: List[str] = []
@@ -233,7 +250,10 @@ def _like_only(
         conditions.append(f"{time_col} >= ?")
         params.append(min_ts)
     if user_id:
-        conditions.append(f"{user_col} = ?")
+        if include_global:
+            conditions.append(f"({user_col} = ? OR {user_col} = '')")
+        else:
+            conditions.append(f"{user_col} = ?")
         params.append(user_id)
     if agent_id and group_id:
         conditions.append(f"({agent_col} = ? OR {group_col} = ?)")
