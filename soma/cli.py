@@ -492,6 +492,23 @@ def cmd_reclassify(args):
         return 1
 
 
+def cmd_doctor(args):
+    """自检关键安全不变量（v2.0.48）。
+
+    升级后先跑一次：确认 user 隔离没有被本地补丁或版本覆盖弄丢。
+    `ok=false` 时不要上线。
+    """
+    try:
+        soma = _get_soma(getattr(args, "project", ""))
+        out = soma.doctor()
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        soma.close()
+        return 0 if out.get("ok") else 1
+    except Exception as e:
+        print(json.dumps({"error": str(e)}, ensure_ascii=False))
+        return 1
+
+
 def cmd_semantic_kind(args):
     """批量把导航图三元组标成 kind='relation'（v2.0.37）。
 
@@ -672,6 +689,11 @@ def build_parser() -> argparse.ArgumentParser:
                        help="按备份文件回滚一次重分类")
     _add_data_dir_args(p_rc)
 
+    # doctor（v2.0.48）
+    p_doc = sub.add_parser(
+        "doctor", help="自检关键安全不变量（升级后先跑一次，ok=false 不要上线）")
+    _add_project_arg(p_doc)
+
     # semantic-kind（v2.0.37）
     p_sk = sub.add_parser(
         "semantic-kind",
@@ -778,6 +800,7 @@ def main():
         "learn": cmd_learn,
         "graph": cmd_graph,
         "reclassify": cmd_reclassify,
+        "doctor": cmd_doctor,
         "semantic-kind": cmd_semantic_kind,
         "repair-context": cmd_repair_context,
         "memories": cmd_memories,

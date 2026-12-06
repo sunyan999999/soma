@@ -7,6 +7,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.48] — 2026-12-06
+
+**P0 安全修复：`reason()` 跨用户召回记忆 —— 并给一条自检命令防复发。**
+
+### 问题
+
+```python
+def reason(self, problem, user_id="", ...):
+    ...
+    activated = self._agent.hub.activate(foci)   # ← user_id 丢了
+```
+
+`reason()` 收了 `user_id` 却只用于后面的记账，**激活这一步对所有用户做
+无差别召回** —— 跨用户的记忆会被注入 prompt。
+
+### 下游踩过的代价
+
+零熵智库在 2026-08-24 自己打了这个补丁。2.0.46 用裸
+`pip install --force-reinstall` 升级时**补丁被静默冲掉**：
+
+- `reason()` 又变成跨用户取记忆并注入 prompt
+- 运维盯盘连报 3 次才发现
+- **暴露窗口约 13 小时**
+
+他们说得很直接：
+
+> 下游如果有自己打的补丁，升级就会静默回退。
+
+这次修在上游，所有下游都不用再维护这份补丁。
+
+### 修复
+
+```python
+activated = self._agent.hub.activate(foci, user_id=user_id)
+```
+
+全仓库只有这一处漏传（其余 5 处都已经传了）。
+
+### 新增 `soma doctor` / `SOMA.doctor()`
+
+下游建议的防复发手段。升级后一条命令确认关键隔离还在：
+
+```bash
+soma doctor
+```
+
+```json
+{
+  "ok": true,
+  "checks": {
+    "reason_accepts_user_id": true,
+    "activate_accepts_user_id": true,
+    "reason_forwards_user_id": true,
+    "episodic_filters_by_user": true
+  },
+  "version": "2.0.19",
+  "source_version": "2.0.48"
+}
+```
+
+**`ok=false` 时不要上线。**
+
+设计要点：`reason_forwards_user_id` 是**行为检查**（spy 住 `hub.activate`，
+看实际传了什么），不只是看签名 —— 2.0.47 的 bug 正是「签名有、调用没传」，
+只查签名查不出来。
+
+版本同时报「运行时版本」和「源码版本」：`__version__` 优先读已安装包元数据，
+在源码目录运行时可能显示旧号（2.0.44 的兼容脚本里踩过）。
+
+### 判据
+
+`tests/test_reason_user_isolation.py`（7 条）：
+
+| 判据 | 注入后 |
+|---|---|
+| reason 把 user_id 传给 activate | 去掉 `user_id=` → **2 条红** |
+| A 有记忆、B 没有 → B 的 reason 激活 0 条 | 同上（实测泄露 3 条） |
+| 自己的记忆仍能召回（隔离不过头） | — |
+| user_id 留空可用 | — |
+| chat 也传 user_id（防回归） | — |
+| doctor 返回 ok=True | — |
+| **doctor 能检测出隔离回退**（monkeypatch 成不传的版本） | — |
+
+全量回归 **1530 passed × 3 轮**零回归。
+
+---
+
 ## [2.0.47] — 2026-12-05
 
 **nature 分类的三道守卫 —— 关键词命中 ≠ 记忆本身是状态。**

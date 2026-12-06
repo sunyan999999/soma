@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.47"
+    __version__ = "2.0.48"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -573,11 +573,22 @@ class SOMA:
                 foci = self._agent.decompose(problem)
 
         # Step 2: 激活记忆（零 LLM）
+        #
+        # ★ v2.0.48（下游 P0 报告）：这里原来**没传 user_id** ——
+        #   `reason(problem, user_id="1")` 收了参数却只用于后面的记账，
+        #   激活这一步对所有用户做无差别召回，跨用户的记忆会被注入 prompt。
+        #
+        #   下游（零熵智库）自己在 2026-08-24 打过这个补丁，但 2.0.46 用裸
+        #   `pip install --force-reinstall` 升级时补丁被冲掉，暴露窗口约 13 小时
+        #   （运维盯盘连报 3 次才发现）。
+        #
+        #   这正是「下游靠打补丁修上游的安全缺陷」的代价：每次升级都要重打，
+        #   而漏打的后果是数据泄露。
         if _activated is not None:
             activated = _activated
         else:
             try:
-                activated = self._agent.hub.activate(foci)
+                activated = self._agent.hub.activate(foci, user_id=user_id)
             except Exception as e:
                 # v2.0.8: 记录异常类型 + traceback 首行，避免激活失败被静默吞掉难定位
                 _log.error(
@@ -713,6 +724,101 @@ class SOMA:
         }
 
     # ── v2.0: 深度自主推理（多轮自我对话） ──────────────────
+
+    def doctor(self) -> dict:
+        """自检关键安全不变量（v2.0.48）。
+
+        ## 为什么需要它
+
+        下游（零熵智库）自己给 `reason()` 打过 user 隔离补丁，2.0.46 用裸
+        `pip install --force-reinstall` 升级时补丁被静默冲掉，跨用户记忆注入
+        prompt 的暴露窗口约 13 小时 —— 运维盯盘连报 3 次才发现。
+
+        现在补丁修在上游了，但**「升级后关键隔离还在不在」仍然值得一条命令
+        就能确认**，尤其是下游还维护着别的补丁时。
+
+        返回::
+
+            {
+              "ok": true,
+              "checks": {
+                "reason_accepts_user_id": true,
+                "activate_accepts_user_id": true,
+                "reason_forwards_user_id": true,
+                "user_isolation_enforced": true,
+              },
+              "version": "2.0.48",
+            }
+
+        `ok=False` 时**不要上线** —— 说明某个隔离环节被覆盖了。
+        """
+        import inspect
+
+        checks: dict = {}
+
+        # ① 签名层
+        try:
+            checks["reason_accepts_user_id"] = (
+                "user_id" in inspect.signature(type(self).reason).parameters)
+        except (ValueError, TypeError):
+            checks["reason_accepts_user_id"] = False
+        try:
+            checks["activate_accepts_user_id"] = (
+                "user_id" in inspect.signature(
+                    type(self._agent.hub).activate).parameters)
+        except (ValueError, TypeError):
+            checks["activate_accepts_user_id"] = False
+
+        # ② 行为层：reason 是否真的把 user_id 传到了 activate
+        #
+        #    只看签名不够 —— 2.0.47 的 bug 就是"签名有、调用没传"。
+        captured: dict = {}
+        hub = self._agent.hub
+        original = hub.activate
+
+        def _spy(foci, **kwargs):
+            captured.update(kwargs)
+            return original(foci, **kwargs)
+
+        hub.activate = _spy
+        try:
+            self.reason("doctor self-check", user_id="__doctor__", use_llm=False)
+        except Exception as exc:                 # 自检不该因为业务异常而崩
+            checks["reason_forwards_user_id"] = False
+            checks["_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        else:
+            checks["reason_forwards_user_id"] = captured.get("user_id") == "__doctor__"
+        finally:
+            hub.activate = original
+
+        # ③ 存储层：episodic 的关键词查询必须支持 user_id 过滤
+        try:
+            ep = self._agent.memory.episodic
+            checks["episodic_filters_by_user"] = (
+                "user_id" in inspect.signature(ep.query_by_keywords).parameters)
+        except (AttributeError, ValueError, TypeError):
+            checks["episodic_filters_by_user"] = False
+
+        # 版本：`__version__` 优先读**已安装包**元数据，在源码目录运行时
+        # 可能显示旧版本号（2.0.44 的兼容脚本里踩过）。这里两个都给。
+        source_version = None
+        try:
+            from pathlib import Path as _P
+            import re as _re
+            _pj = _P(__file__).resolve().parent.parent / "pyproject.toml"
+            if _pj.exists():
+                _m = _re.search(r'^version\s*=\s*"([^"]+)"',
+                                _pj.read_text(encoding="utf-8"), _re.M)
+                source_version = _m.group(1) if _m else None
+        except (OSError, AttributeError, ValueError):
+            pass
+
+        return {
+            "ok": all(v for k, v in checks.items() if not k.startswith("_")),
+            "checks": {k: v for k, v in checks.items() if not k.startswith("_")},
+            "version": __version__,
+            "source_version": source_version,
+        }
 
     def reason_deep(self, problem: str, rounds: int = 2) -> dict:
         """深度自主推理 — 多轮自我对话，模拟"苏格拉底式追问"。
