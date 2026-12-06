@@ -7,6 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.50] — 2026-12-07
+
+**稳定版：召回口径重标定 + 向量通道补齐 + 一条被下游抓到的测量偏差。**
+
+这一版的目标是**可以装上去用一段时间不再动**，所以测试跑了 5 轮。
+
+### ★ 修复 1：memory 维度的 99.8 是口径断点，不是能力提升
+
+下游在 2.0.49 验证时发现：
+
+| 版本 | overall | memory |
+|---|---:|---:|
+| 2.0.48 | 84.0 | 79.2 |
+| **2.0.49** | **90.0** | **99.8** |
+
+**根因是 2.0.49 的「基准隔离」修复引入的测量偏差，不是 `include_global`**：
+
+```
+2.0.48 前：测试记忆混在全局区，查询候选 33,000 条，top_k=50 → 命中率 0.15%
+2.0.49  ：测试记忆在 _benchmark 区，候选 1,592 条，top_k 仍 50 → 命中率 3.1%
+```
+
+候选集缩了 20 倍，10 条测试记忆几乎必然命中。
+
+更根本的是 `adaptive_top_k = min(max(20, total*0.15), 50)` —— top_k 随库
+增长放大，**大库永远满分，排序能力测不出来**。
+
+修法：
+
+```python
+_RECALL_TOP_K = 10        # 固定 = 测试记忆数，不随库大小变
+_RECALL_DISTRACTORS = 40  # 同区写 40 条无关记忆做干扰
+```
+
+测的是「能否从 50 条候选里精确定位这 10 条」——与全库规模无关，可跨规模比较。
+
+**口径说明**：2.0.49 的 memory 99.8 / overall 90.0 不可与之前比；
+2.0.50 起是新的、与规模无关的口径。
+
+### 修复 2：向量通道的全局知识（补齐不对称）
+
+2.0.49 只改了关键词通道，`query_by_vector` 仍是单通道 —— 下游明确指出：
+
+> 现在 `MemoryCore.query` 是「关键词路带全局、向量路不带」的不对称口径。
+
+修法：`_build_filter_clause` / `_exact_filtered_search` / `similarity_search` /
+`query_by_vector` 四层加 `include_global`，`_hybrid_search` 传 `True`；
+Python 侧兜底过滤也放行 `user_id=''`。
+
+### 判据
+
+`tests/test_benchmark_recall_calibration.py`（6 条）：
+
+| 判据 | 注入后 |
+|---|---|
+| **spy 实际查询**确认 recall 用固定 top_k=10 | 改回自适应 → **红** |
+| 干扰记忆 ≥ 20 条 | — |
+| recall 不平凡地满分 | — |
+| **spy `query_by_vector`** 确认传了 include_global | 去掉 → **红** |
+| 向量 store 层 include_global 行为 | — |
+| 向量通道不泄露他人记忆 | — |
+
+> 这两条判据第一版都写错了：`test_top_k_is_fixed` 只看 `bm.details` 字段
+> （只改查询不改字段就漏了），`test_vector_channel_sees_global` 走
+> `query_memory` 被关键词通道兜底。改成 spy 实际调用后才抓到注入。
+
+全量回归 **1541 passed × 5 轮**零回归（稳定版要求）。
+
+---
+
 ## [2.0.49] — 2026-12-06
 
 **情节记忆的全局知识通道 + 两个下游报上来的缺陷。**

@@ -385,6 +385,7 @@ class NumpyVectorIndex:
     def _build_filter_clause(
         self, user_id: str, agent_id: str, group_id: str,
         max_age_days: Optional[float],
+        include_global: bool = False,
     ) -> Tuple[str, list]:
         """构造**检索前**的隔离/时间条件，口径与 fts5_keyword_search 对齐。
 
@@ -397,7 +398,11 @@ class NumpyVectorIndex:
         conds: List[str] = []
         params: list = []
         if user_id:
-            conds.append("user_id = ?")
+            # v2.0.50：与关键词通道对齐 —— include_global 时同时含公共知识
+            if include_global:
+                conds.append("(user_id = ? OR user_id = '')")
+            else:
+                conds.append("user_id = ?")
             params.append(user_id)
         if agent_id and group_id:
             conds.append("(agent_id = ? OR shared_group_id = ?)")
@@ -415,6 +420,7 @@ class NumpyVectorIndex:
         self, conn, query_vec: np.ndarray, top_k: int,
         user_id: str, agent_id: str, group_id: str,
         max_age_days: Optional[float],
+        include_global: bool = False,
     ) -> Tuple[Optional[List[Tuple[str, float]]], int]:
         """在**过滤后的子集**内做精确 top-k（v2.0.18.2）。
 
@@ -446,7 +452,7 @@ class NumpyVectorIndex:
         召回正确，在真实分布下还比 v2.0.18.1 快 —— 所以不加缓存，每次直扫。
         """
         clause, params = self._build_filter_clause(
-            user_id, agent_id, group_id, max_age_days)
+            user_id, agent_id, group_id, max_age_days, include_global)
         if not clause:
             return None, 1
 
@@ -515,6 +521,7 @@ class NumpyVectorIndex:
         self, conn, query_vec: np.ndarray, top_k: int = 5, *,
         user_id: str = "", agent_id: str = "", group_id: str = "",
         max_age_days: Optional[float] = None,
+        include_global: bool = False,
     ) -> List[Tuple[str, float]]:
         """余弦相似度搜索，返回 [(memory_id, score), ...] 按分数降序
 
@@ -538,7 +545,7 @@ class NumpyVectorIndex:
             if user_id or agent_id or max_age_days is not None:
                 exact, factor = self._exact_filtered_search(
                     conn, query_vec, top_k, user_id, agent_id, group_id,
-                    max_age_days)
+                    max_age_days, include_global)
                 if exact is not None:
                     return exact
                 # 退回全局检索。只有「子集超过扫描上限」才放大候选（那种占比下

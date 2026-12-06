@@ -194,6 +194,7 @@ class MemoryCore:
             query_vec, top_k * 3, user_id=user_id,
             agent_id=agent_id, group_id=group_id,
             max_age_days=max_age_days,
+            include_global=True,   # v2.0.50：与关键词通道对齐
         )
         vec_rank = {mem.id: i + 1 for i, mem in enumerate(vec_results)}
         vec_mem = {mem.id: mem for mem in vec_results}

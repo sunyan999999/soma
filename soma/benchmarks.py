@@ -613,6 +613,24 @@ SEMANTIC_RECALL_PAIRS = [
 # 否则「全局区健康度」巡检一直报警。
 _BENCHMARK_USER = "_benchmark"
 
+# v2.0.50：语义召回测试改成「固定 top_k + 干扰记忆」。
+#
+# ## 为什么改
+#
+# 原来是 `adaptive_top_k = min(max(20, total*0.15), 50)` —— 按全库大小自适应。
+# 2.0.49 把测试记忆隔离到 `_benchmark` 区后，候选集从 33k 降到 1.6k，
+# 而 top_k 仍是 50，于是 10 条测试记忆几乎必然命中，memory 维度从 79.2
+# 直接跳到 99.8（下游实测）。
+#
+# 那不是能力提升，是**分母变了**。更根本的是：top_k 随库增长而放大，
+# 大库永远满分，排序能力就测不出来。
+#
+# 现在：固定 top_k = 10（就是测试记忆数），并在同一个隔离区写 40 条
+# 无关记忆做干扰。测的是「能否从 50 条里精确定位这 10 条」——
+# 与全库大小无关，可跨规模比较。
+_RECALL_TOP_K = 10
+_RECALL_DISTRACTORS = 40
+
 
 def run_memory_benchmark(agent) -> MemoryBenchmark:
     """运行记忆维度基准测试"""
@@ -627,18 +645,30 @@ def run_memory_benchmark(agent) -> MemoryBenchmark:
     # large datasets (e.g. 10k+) on CPU fastembed hit 0.15 ratio bottleneck, cap at 50.
     total_before = agent.memory.stats().get("episodic", 0)
     adaptive_top_k = min(max(20, int((total_before + len(SEMANTIC_RECALL_PAIRS)) * 0.15)), 50)
-    details["semantic_recall_top_k"] = adaptive_top_k
+    details["semantic_recall_top_k"] = _RECALL_TOP_K
+    details["semantic_recall_distractors"] = _RECALL_DISTRACTORS
     details["semantic_recall_total_memories"] = total_before
 
     recall_hits = 0
     test_memory_ids = []
+    distractor_ids = []
+
+    # 先写干扰：内容与测试主题无关，避免干扰项自己"像"答案
+    for i in range(_RECALL_DISTRACTORS):
+        mid = agent.remember(
+            f"日常琐事记录 #{i}：今天天气不错，去超市买了水果，晚上看了会儿电视剧",
+            {"domain": "日常"}, importance=0.3, user_id=_BENCHMARK_USER,
+        )
+        if mid:
+            distractor_ids.append(mid)
+
     for original, paraphrase in SEMANTIC_RECALL_PAIRS:
         mid = agent.remember(original, {"domain": "基准测试", "type": "理论"},
                              importance=0.8, user_id=_BENCHMARK_USER)
         test_memory_ids.append(mid)
     time.sleep(0.2)
     for mid, (original, paraphrase) in zip(test_memory_ids, SEMANTIC_RECALL_PAIRS):
-        results = agent.query_memory(paraphrase, top_k=adaptive_top_k,
+        results = agent.query_memory(paraphrase, top_k=_RECALL_TOP_K,
                                      user_id=_BENCHMARK_USER)
         found = any(r.get("memory_id") == mid for r in results)
         if found:
@@ -647,8 +677,8 @@ def run_memory_benchmark(agent) -> MemoryBenchmark:
             found = any(original[:30] in r.get("content_preview", "") for r in results)
             if found:
                 recall_hits += 1
-    # 清理测试记忆
-    for mid in test_memory_ids:
+    # 清理测试记忆 + 干扰记忆
+    for mid in test_memory_ids + distractor_ids:
         try:
             agent.memory.episodic.delete(mid)
         except Exception:

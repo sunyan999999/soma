@@ -359,6 +359,7 @@ class EpisodicStore(BaseMemoryStore):
         agent_id: str = "",
         group_id: str = "",
         max_age_days: Optional[float] = None,
+        include_global: bool = False,
     ) -> List[MemoryUnit]:
         """向量语义搜索（支持 user_id + agent/group 隔离 + 时间窗口过滤）
 
@@ -382,7 +383,7 @@ class EpisodicStore(BaseMemoryStore):
         results = self._vector_index.similarity_search(
             self._conn, query_vec, top_k,
             user_id=user_id, agent_id=agent_id, group_id=group_id,
-            max_age_days=max_age_days,
+            max_age_days=max_age_days, include_global=include_global,
         )
         memories = []
         min_ts = None
@@ -392,9 +393,10 @@ class EpisodicStore(BaseMemoryStore):
             mem = self.get(mid)
             if mem is None:
                 continue
-            # user_id 过滤（空user_id的记忆在指定user_id时被过滤）
+            # user_id 过滤（v2.0.50：include_global 时公共知识 user_id='' 也放行）
             if user_id and mem.user_id != user_id:
-                continue
+                if not (include_global and mem.user_id == ""):
+                    continue
             # agent/group 过滤：agent自己的 + 组共享的（空agent_id的记忆在指定agent_id时被过滤）
             if agent_id and mem.agent_id != agent_id:
                 if not (group_id and mem.shared_group_id == group_id):
