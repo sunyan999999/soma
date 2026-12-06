@@ -340,7 +340,15 @@ soma.adjust_weight(law_id, new_weight)   # 手动调整权重
 soma.discover_laws() -> dict | None      # 自主发现新规律
 soma.approve_law(candidate) -> bool      # 审批通过候选规律
 soma.stats -> dict                       # 记忆库统计
+# v2.0.48：运维与自检（只读或默认 dry-run）
+soma.doctor()                                    # 自检：用户隔离还在不在
+soma.decompose_with_meta(problem)                # 焦点 + 置信度 + 覆盖不足标记
+soma.layered_compression(user_id)                # L1→L2→L3 压缩比与覆盖率
+soma.consolidate_profiles(user_id, dry_run=True) # 合并近义画像
 ```
+
+> 升级后第一件事跑 `soma doctor` —— `ok=false` 说明某个安全不变量被覆盖了，不要上线。
+> 详见 [运维与自检](docs/guides/operations_zh.md)。
 
 ### REST API（语言无关）
 

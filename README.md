@@ -353,7 +353,17 @@ soma.adjust_weight(law_id, new_weight)   # manual override
 soma.discover_laws() -> dict | None      # autonomous law discovery
 soma.approve_law(candidate) -> bool      # approve a discovered law
 soma.stats -> dict                       # memory store statistics
+
+# v2.0.48: operations & diagnostics (read-only or dry-run by default)
+soma.doctor() -> dict                    # self-check: user isolation still enforced?
+soma.decompose_with_meta(problem) -> dict  # foci + confidence + insufficient flag
+soma.layered_compression(user_id) -> dict  # L1→L2→L3 compression ratios & coverage
+soma.consolidate_profiles(user_id, dry_run=True) -> dict  # merge near-duplicate profiles
 ```
+
+> `soma doctor` is the first thing to run after an upgrade — `ok=false` means
+> a safety invariant was overwritten, don't ship it.
+> See [Operations & diagnostics](docs/guides/operations_zh.md).
 
 ### REST API (Language-Agnostic)
 
