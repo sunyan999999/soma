@@ -112,7 +112,8 @@ include = [
   "pyproject.toml",
 ]
 exclude = [
-  "TEST_REPORT_*.md",
+  # v2.0.50: 测试报告从根目录归档到 docs/test-reports/（共 27 份）
+  "docs/test-reports/",
   "QODER_TEST_HANDBOOK.md",
   "docs/plan-*.md",
   "docs/*研究笔记.md",

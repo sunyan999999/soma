@@ -363,7 +363,7 @@ soma.consolidate_profiles(user_id, dry_run=True) -> dict  # merge near-duplicate
 
 > `soma doctor` is the first thing to run after an upgrade — `ok=false` means
 > a safety invariant was overwritten, don't ship it.
-> See [Operations & diagnostics](docs/guides/operations_zh.md).
+> See [Operations & diagnostics](docs/guides/operations_zh.md) | [2.0.42→2.0.50 milestone](docs/milestone-2042-2050_zh.md).
 
 ### REST API (Language-Agnostic)
 

@@ -348,7 +348,7 @@ soma.consolidate_profiles(user_id, dry_run=True) # 合并近义画像
 ```
 
 > 升级后第一件事跑 `soma doctor` —— `ok=false` 说明某个安全不变量被覆盖了，不要上线。
-> 详见 [运维与自检](docs/guides/operations_zh.md)。
+> 详见 [运维与自检](docs/guides/operations_zh.md) ｜ [2.0.42→2.0.50 里程碑](docs/milestone-2042-2050_zh.md)。
 
 ### REST API（语言无关）
 
