@@ -61,6 +61,7 @@ class AnswerTraceStore:
                 personal_count INTEGER NOT NULL DEFAULT 0,
                 global_count   INTEGER NOT NULL DEFAULT 0,
                 prompt_chars   INTEGER NOT NULL DEFAULT 0,
+                final_prompt_chars INTEGER NOT NULL DEFAULT 0,
                 confidence     REAL NOT NULL DEFAULT 0,
                 framework_mode TEXT NOT NULL DEFAULT ''
             );
@@ -80,6 +81,12 @@ class AnswerTraceStore:
                 ON answer_feedback(user_id);
             """
         )
+        # v2.0.52 迁移：老库没有 final_prompt_chars（实际送模长度）
+        cols = {r[1] for r in self._conn.execute("PRAGMA table_info(answer_traces)")}
+        if "final_prompt_chars" not in cols:
+            self._conn.execute(
+                "ALTER TABLE answer_traces "
+                "ADD COLUMN final_prompt_chars INTEGER NOT NULL DEFAULT 0")
         self._conn.commit()
 
     # ── 写入 ────────────────────────────────────────────
@@ -91,6 +98,7 @@ class AnswerTraceStore:
         user_id: str = "",
         injected: Optional[List[Any]] = None,
         prompt_chars: int = 0,
+        final_prompt_chars: Optional[int] = None,
         confidence: float = 0.0,
         framework_mode: str = "",
         now: Optional[float] = None,
@@ -132,14 +140,18 @@ class AnswerTraceStore:
         self._conn.execute(
             """INSERT OR REPLACE INTO answer_traces
                (answer_id, user_id, created_at, injected_ids, injected_ages,
-                personal_count, global_count, prompt_chars, confidence, framework_mode)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                personal_count, global_count, prompt_chars, final_prompt_chars,
+                confidence, framework_mode)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 str(answer_id), user_id or "", now,
                 json.dumps(ids, ensure_ascii=False),
                 json.dumps(ages, ensure_ascii=False),
                 personal, global_,
-                int(prompt_chars), float(confidence), framework_mode or "",
+                int(prompt_chars),
+                int(final_prompt_chars if final_prompt_chars is not None
+                    else prompt_chars),
+                float(confidence), framework_mode or "",
             ),
         )
         self._conn.commit()
@@ -177,102 +189,147 @@ class AnswerTraceStore:
     def stats(self, user_id: str = "", days: Optional[float] = None) -> Dict[str, Any]:
         """真实好评率 + 注入统计。
 
-        `days` 只统计最近 N 天（None = 全部）。
-        好评率的分母是**有效反馈数**，不是回答数 —— 没反馈不等于差评。
+        ## 三个口径必须分开（v2.0.52 修复）
+
+        v2.0.51 第一版有四处错，下游验收全部抓到：
+
+        1. **`days` 一传就报 `ambiguous column name: created_at`** ——
+           JOIN 之后 `created_at` 两张表都有。所有条件现在都带表别名。
+        2. **中位数算成「上中位数」** —— `[1, 3]` 返回 3.0，正确是 2.0。
+        3. **孤儿反馈进了正评比例** —— 孤儿是埋点没接通的信号，
+           不该混进满意度。
+        4. **没校验反馈归属** —— A 能给 B 的回答点赞。现在归属不一致记为
+           `attribution_mismatch`，并从正评比例里剔除。
+
+        ## 三个率，别混
+
+        · `positive_rate`     —— **有 trace 且归属一致**的反馈里的正评占比
+        · `feedback_coverage` —— 有 trace 且有反馈的回答 / trace 总数（≤ 1）
+        · `orphan_feedback`   —— answer_id 找不到 trace 的反馈（埋点没接通）
         """
-        where, params = ["1=1"], []
-        if user_id:
-            where.append("user_id = ?")
-            params.append(user_id)
-        clause = " AND ".join(where)
+        cutoff = (time.time() - days * 86400) if days is not None else None
 
-        # 反馈
-        f_where = list(where)
-        f_params = list(params)
-        if days is not None:
-            f_where.append("created_at >= ?")
-            f_params.append(time.time() - days * 86400)
-        f_clause = " AND ".join(f_where)
+        def _w(prefix: str, extra: Optional[str] = None) -> tuple[str, list]:
+            """构造带表别名的 WHERE 片段。prefix 形如 'f.' 或 't.'。"""
+            parts, vals = ["1=1"], []
+            if user_id:
+                parts.append(f"{prefix}user_id = ?")
+                vals.append(user_id)
+            if cutoff is not None:
+                parts.append(f"{prefix}created_at >= ?")
+                vals.append(cutoff)
+            if extra:
+                parts.append(extra)
+            return " AND ".join(parts), vals
 
+        # ── 1. 反馈总数（所有反馈，含孤儿/归属不一致）
+        f_clause, f_vals = _w("f.")
         row = self._conn.execute(
-            f"""SELECT COUNT(*), SUM(positive) FROM answer_feedback
-                WHERE {f_clause}""", f_params
+            f"""SELECT COUNT(*), SUM(f.positive) FROM answer_feedback f
+                WHERE {f_clause}""", f_vals
         ).fetchone()
         n_feedback = int(row[0] or 0)
         n_positive = int(row[1] or 0)
 
-        # ★ 覆盖率必须用「有 trace 的反馈」，不能用「反馈数 / trace 数」——
-        #   产品层传错 answer_id 时会产生孤儿反馈，那样算出来会 > 1（实测 2.0）。
-        #   孤儿反馈是埋点没接通的信号，要单独报出来。
-        cov_row = self._conn.execute(
-            f"""SELECT COUNT(*) FROM answer_feedback f
+        # ── 2. 有 trace 且归属一致的反馈（这才是可信的正评分母）
+        good_clause, good_vals = _w(
+            "f.", "t.answer_id IS NOT NULL AND (f.user_id = t.user_id OR f.user_id = '')")
+        crow = self._conn.execute(
+            f"""SELECT COUNT(*), SUM(f.positive) FROM answer_feedback f
                 JOIN answer_traces t ON f.answer_id = t.answer_id
-                WHERE {f_clause.replace('user_id', 'f.user_id')}""",
-            f_params,
+                WHERE {good_clause}""", good_vals
         ).fetchone()
-        n_joined = int(cov_row[0] or 0)
+        n_good, n_good_positive = int(crow[0] or 0), int(crow[1] or 0)
 
-        orphan_row = self._conn.execute(
+        # ── 3. 孤儿：answer_id 找不到 trace
+        orph_clause, orph_vals = _w("f.", "t.answer_id IS NULL")
+        n_orphan = int(self._conn.execute(
             f"""SELECT COUNT(*) FROM answer_feedback f
                 LEFT JOIN answer_traces t ON f.answer_id = t.answer_id
-                WHERE t.answer_id IS NULL
-                  AND {f_clause.replace('user_id', 'f.user_id')}""",
-            f_params,
-        ).fetchone()
-        n_orphan = int(orphan_row[0] or 0)
+                WHERE {orph_clause}""", orph_vals
+        ).fetchone()[0] or 0)
 
-        # 追踪
-        t_where = list(where)
-        t_params = list(params)
-        if days is not None:
-            t_where.append("created_at >= ?")
-            t_params.append(time.time() - days * 86400)
-        t_clause = " AND ".join(t_where)
+        # ── 4. 归属不一致：反馈人和回答归属不是同一人
+        mism_clause, mism_vals = _w(
+            "f.", "t.answer_id IS NOT NULL AND f.user_id != '' AND t.user_id != '' "
+                  "AND f.user_id != t.user_id")
+        n_mismatch = int(self._conn.execute(
+            f"""SELECT COUNT(*) FROM answer_feedback f
+                JOIN answer_traces t ON f.answer_id = t.answer_id
+                WHERE {mism_clause}""", mism_vals
+        ).fetchone()[0] or 0)
 
+        # ── 追踪
+        t_clause, t_vals = _w("t.")
         trow = self._conn.execute(
-            f"""SELECT COUNT(*), AVG(personal_count), AVG(global_count),
-                       AVG(prompt_chars), AVG(confidence)
-                FROM answer_traces WHERE {t_clause}""", t_params
+            f"""SELECT COUNT(*), AVG(t.personal_count), AVG(t.global_count),
+                       AVG(t.prompt_chars), AVG(t.confidence)
+                FROM answer_traces t WHERE {t_clause}""", t_vals
         ).fetchone()
+        n_traced = int(trow[0] or 0)
 
-        # 注入记忆的年龄中位数
-        age_row = self._conn.execute(
-            f"""SELECT injected_ages FROM answer_traces WHERE {t_clause}""", t_params
+        # ── 注入记忆年龄中位数
+        age_rows = self._conn.execute(
+            f"""SELECT t.injected_ages FROM answer_traces t WHERE {t_clause}""", t_vals
         ).fetchall()
-        all_ages: List[float] = []
-        for (raw,) in age_row:
+        ages: List[float] = []
+        for (raw,) in age_rows:
             try:
-                all_ages.extend(json.loads(raw or "[]"))
+                ages.extend(json.loads(raw or "[]"))
             except Exception:
                 continue
-        all_ages.sort()
-        median_age = all_ages[len(all_ages) // 2] if all_ages else None
+        ages.sort()
+        if not ages:
+            median_age = None
+        elif len(ages) % 2 == 1:
+            median_age = ages[len(ages) // 2]
+        else:
+            # ★ 偶数长度必须取中间两个的平均 —— v2.0.51 直接取 len//2 那个，
+            #   对 [1,3] 返回 3.0（正确是 2.0）
+            mid = len(ages) // 2
+            median_age = (ages[mid - 1] + ages[mid]) / 2.0
+        if median_age is not None:
+            median_age = round(median_age, 3)
 
-        n_traced = int(trow[0] or 0)
+        # ── 最终送模长度与追踪长度是否一致（v2.0.52 新增自检）
+        # v2.0.51 因为 reason 调了 respond（管道会重新组装 prompt），
+        # trace 记的和实际送模的能差 2979 字符。修好后这里应该恒为 0。
+        prompt_mismatch = int(self._conn.execute(
+            f"""SELECT COUNT(*) FROM answer_traces t
+                WHERE {t_clause} AND t.framework_mode != 'template'
+                  AND t.prompt_chars > 0 AND t.final_prompt_chars > 0
+                  AND t.prompt_chars != t.final_prompt_chars""", t_vals
+        ).fetchone()[0] or 0)
+
         return {
             "answers_traced": n_traced,
             "feedback_count": n_feedback,
             "positive_count": n_positive,
-            "positive_rate": round(n_positive / n_feedback, 4) if n_feedback else None,
-            # 覆盖率 = 既有 trace 又有反馈的回答 / 总 trace（恒 ≤ 1）
-            "feedback_coverage": round(n_joined / n_traced, 4) if n_traced else 0.0,
-            # 孤儿反馈：answer_id 找不到对应 trace —— 埋点没接通
+            # ★ 正评比例只用「有 trace 且归属一致」的反馈
+            "positive_rate": (round(n_good_positive / n_good, 4)
+                              if n_good else None),
+            "feedback_coverage": round(n_good / n_traced, 4) if n_traced else 0.0,
             "orphan_feedback": n_orphan,
+            "attribution_mismatch": n_mismatch,
+            "prompt_len_mismatch": prompt_mismatch,
             "avg_injected_personal": round(trow[1], 2) if trow[1] is not None else 0.0,
             "avg_injected_global": round(trow[2], 2) if trow[2] is not None else 0.0,
             "avg_prompt_chars": round(trow[3], 0) if trow[3] is not None else 0,
             "avg_confidence": round(trow[4], 3) if trow[4] is not None else 0.0,
             "median_memory_age_days": median_age,
             "note": (
-                "positive_rate 的分母是有效反馈数，不是回答数 —— "
-                "没反馈不代表差评。feedback_coverage 才是「有多少回答被评过」。"
+                "positive_rate 的分母是「有 trace 且归属一致」的反馈数，"
+                "孤儿反馈(orphan_feedback)与归属不一致(attribution_mismatch)都不计入。"
+                "feedback_coverage 才是「有多少回答被评过」。"
+                "prompt_len_mismatch > 0 说明 trace 记的长度与实际送模不一致（埋点失真）。"
             ),
         }
 
     def get_trace(self, answer_id: str) -> Optional[Dict[str, Any]]:
         row = self._conn.execute(
             """SELECT answer_id, user_id, created_at, injected_ids, injected_ages,
-                      personal_count, global_count, prompt_chars, confidence, framework_mode
+                      personal_count, global_count, prompt_chars, final_prompt_chars,
+                      confidence, framework_mode
                FROM answer_traces WHERE answer_id = ?""", (str(answer_id),)
         ).fetchone()
         if not row:
@@ -286,8 +343,9 @@ class AnswerTraceStore:
             "personal_count": row[5],
             "global_count": row[6],
             "prompt_chars": row[7],
-            "confidence": row[8],
-            "framework_mode": row[9],
+            "final_prompt_chars": row[8],
+            "confidence": row[9],
+            "framework_mode": row[10],
         }
 
     def close(self) -> None:

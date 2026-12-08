@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.51"
+    __version__ = "2.0.52"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -131,6 +131,8 @@ class SOMA:
         # `None` —— 回到 2.0.36 行为（不过滤）。
         semantic_inject_kinds: Optional[tuple] = ("fact",),
         # v2.0.42：知止不殆 —— 收益递减时停止检索（三个条件同时满足才停）
+        # v2.0.51: 检验式框架开关（关掉 = 退回 2.0.50 纯展开）
+        verify_framework: bool = True,
         activation_early_stop: bool = True,
         # v2.0.16: 注入外部嵌入器（通常来自 get_shared_embedder()），使多个实例
         # 复用同一份 ONNX 会话，不再随实例数各自占用原生内存。
@@ -191,6 +193,7 @@ class SOMA:
             default_top_k=top_k,
             warmup_on_init=warmup_on_init,
             semantic_inject_kinds=semantic_inject_kinds,
+            verify_framework=verify_framework,
             activation_early_stop=activation_early_stop,
             orchestration_mode=orchestration_mode,
             orchestration_top_k=orchestration_top_k,
@@ -693,7 +696,9 @@ class SOMA:
                 # 并对最容易产生幻觉的规律做一次反向检验。
                 from soma.verify import build_verify_block
                 _law_ids = [getattr(f, "law_id", str(f)) for f in foci]
-                _verify_block = build_verify_block(_law_ids)
+                _verify_block = (build_verify_block(_law_ids)
+                                 if getattr(self._config, "verify_framework", True)
+                                 else "")
                 # v2.0.51 圣贤表达层：知之为知之 + 阴阳代价 + 反伪精确
                 from soma.voice import build_voice_block
                 _voice_block = build_voice_block(confidence)
@@ -704,7 +709,23 @@ class SOMA:
                     f"{_verify_block}{_voice_block}"
                 )
                 _verify_used = bool(_verify_block)
-                llm_result = self._agent.respond(synthesis_prompt, skip_record=True)
+                # ★ v2.0.52 修复：这里原来调的是 respond(synthesis_prompt)。
+                #
+                # respond() 是**完整管道** —— 它会重新评估复杂度、重新拆解、
+                # 重新激活记忆、重新组装 prompt，然后才调模型。
+                #
+                # 后果有两层：
+                #   1. 追踪失真：trace 记的是 reason 这边拼的 synthesis_prompt
+                #      和 activated，但真正送进模型的是 respond 内部重新组装的
+                #      另一份。下游实测两者相差 2979 字符，trace 里的「注入清单」
+                #      跟最终 prompt 对不上 —— 埋点等于假的。
+                #   2. 白干一遍：reason 已经拆解并激活过了，respond 又做一次。
+                #
+                # 改成直接 _call_llm(synthesis_prompt, user_id=...)：
+                #   · 送模的就是 trace 记录的那份 prompt
+                #   · 顺带把 user_id 传进 LLM 边界（原先内层收到的是空 UID）
+                #   · 省掉一次重复的拆解+激活
+                llm_result = self._agent._call_llm(synthesis_prompt, user_id=user_id)
                 if llm_result and len(llm_result) > 50:
                     answer = llm_result[:3000]
                     llm_mode = "llm_enhanced"
@@ -742,15 +763,21 @@ class SOMA:
         #    记全部就等于把「候选」当成了「最终注入」，正是下游踩过的坑。
         import uuid as _uuid
         answer_id = _uuid.uuid4().hex
-        _injected_in_prompt = activated[:5] if activated else []
+        # ★ v2.0.52：模板模式（use_llm=False）根本没有「入模」这回事 ——
+        #   下游验收指出 v2.0.51 在这里也记了 5 个条目，属于凭空捏造。
+        #   只有真正调用了模型，才存在「注入了什么」。
+        _injected_in_prompt = (activated[:5] if (activated and llm_used) else [])
+        _final_len = len(synthesis_prompt) if llm_used and synthesis_prompt else 0
         try:
             self._ensure_trace_store().record(
                 answer_id,
                 user_id=user_id,
                 injected=_injected_in_prompt,
-                prompt_chars=len(synthesis_prompt or problem),
+                prompt_chars=_final_len,
+                final_prompt_chars=_final_len,
                 confidence=confidence,
-                framework_mode=("verify" if _verify_used and reasoning_steps
+                framework_mode=("template" if not llm_used
+                                else "verify" if _verify_used and reasoning_steps
                                 else "expand" if reasoning_steps else "bare"),
             )
         except Exception as _e:

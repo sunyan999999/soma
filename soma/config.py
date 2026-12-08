@@ -72,6 +72,9 @@ class SOMAConfig(BaseModel):
     # v2.0.42：知止不殆 —— 收益递减时停止检索。
     # 三个条件同时满足才停（min_foci / 候选饱和 / 权重明显更低）。
     # 见 ActivationHub._should_stop_early。
+    # v2.0.51: 检验式框架 —— 生成时附带「自检」指令（说明依据、类比失效处、
+    # 无来源不写数字）。关掉就退回 2.0.50 的纯展开行为。
+    verify_framework: bool = True
     activation_early_stop: bool = True
     activation_min_foci: int = 1
     activation_saturation_ratio: float = 2.0

@@ -7,6 +7,98 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.52] — 2026-12-09
+
+**修复 2.0.51 埋点的五个缺陷 —— 其中一个是致命的：追踪记的不是真正送进模型的东西。**
+
+下游在隔离环境用「已校验轮子 + 合成数据」验收，全部抓出。逐条认。
+
+### ★ 致命：`reason()` 送模的不是它拼的 prompt
+
+```python
+# 2.0.51（错）
+llm_result = self._agent.respond(synthesis_prompt, skip_record=True)
+```
+
+`respond()` 是**完整管道** —— 它会重新评估复杂度、重新拆解、重新激活记忆、
+重新组装 prompt，然后才调模型。
+
+后果两层：
+
+1. **追踪失真**：`trace` 记的是 `reason` 这边拼的 `synthesis_prompt` 和
+   `activated`，但真正送进模型的是 `respond` 内部重新组装的另一份。
+   下游实测**两者差 2979 字符**，trace 里的「注入清单」与最终 prompt 对不上。
+2. **白干一遍**：`reason` 已经拆解并激活过了，`respond` 又做一次。
+
+修法：
+
+```python
+# 2.0.52
+llm_result = self._agent._call_llm(synthesis_prompt, user_id=user_id)
+```
+
+送模的就是 trace 记录的那份；顺带把 `user_id` 传进 LLM 边界
+（原先内层收到的是空 UID）；省掉一次重复拆解+激活。
+
+**新增自检字段 `final_prompt_chars`**：`answer_stats()` 里的
+`prompt_len_mismatch > 0` 就说明追踪又失真了。
+
+### 修复清单
+
+| # | 问题 | 影响 |
+|---|---|---|
+| 1 | `answer_stats(days=7)` 报 `ambiguous column name: created_at` | **一传时间窗就崩**。JOIN 后两张表都有 `created_at`，条件没带表别名 |
+| 2 | `median_memory_age_days` 对 `[1,3]` 返回 3.0（应为 2.0） | 用了 `len//2` 取上中位数 |
+| 3 | 模板模式（`use_llm=False`）也记 5 个「入模」条目 | 模板没调 LLM，这是**凭空捏造** |
+| 4 | 孤儿反馈进入正评比例 | 正评率被污染 |
+| 5 | 反馈归属不校验 | A 能给 B 的回答点赞 |
+
+修复后 `answer_stats()` 的三个率分开定义：
+
+```
+positive_rate      有 trace 且归属一致的反馈里的正评占比
+feedback_coverage  有 trace 且有反馈的回答 / trace 总数（≤ 1）
+orphan_feedback    answer_id 找不到 trace —— 埋点没接通
+attribution_mismatch  反馈人与回答归属不是同一人
+```
+
+### 发布说明的一处事实错误
+
+2.0.51 我写了「这一版不改变任何现有行为，只新增两件事」—— **这是错的**。
+`verify` 和 `voice` 确实改变了 LLM 合成与模板回退的输出。下游指出后已在
+2.0.51 的说明里更正。
+
+### 判据（+19 条，覆盖下游验收的每一类）
+
+| 场景 | 判据 |
+|---|---|
+| 时间窗 | 空库 / 有数据 / 带 user 三种组合都不崩 |
+| 中位数 | 偶数取两数平均，奇数取中间 |
+| 归属 | 孤儿不进正评；他人反馈被识别 |
+| **送模边界** | `trace.prompt_chars == 实际送模长度`；每条注入的内容真的出现在 prompt 里 |
+| 模板 | `framework_mode == "template"` 且注入为空 |
+| UID | LLM 边界收到的就是传入的 `user_id` |
+
+### 注入自证（五处全红）
+
+```
+恢复 respond()            → test_prompt_chars_matches_actual + test_llm_gets_user_id 红
+模板模式也记注入           → test_template_records_no_injection 红
+中位数取上中位数           → test_even_length_takes_mean 红
+days 条件不带表别名        → TestStatsTimeWindow 三条红
+孤儿计入正评              → test_orphan_not_in_positive_rate 红
+```
+
+全量回归 **1582 passed** 零回归。
+
+### 仍未解决（下游指出，非本版范围）
+
+产品路径没接通：PC/H5 走 `/api/chat/stream`，SDK 的 `reason` 是背景分析，
+最终 SSE 没把 `answer_id` 持久关联到 `assistant_message_id`。
+**即使装上包，也收不到一条真实用户反馈** —— 这需要产品端配合。
+
+---
+
 ## [2.0.51] — 2026-12-08
 
 **从「更聪明」转向「可测量 + 有分寸」。**

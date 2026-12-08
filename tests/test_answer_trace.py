@@ -42,6 +42,22 @@ def soma(tmp_path):
     s.close()
 
 
+def _mock_llm(soma, answer="这是一个足够长的结构化回答。" * 30):
+    """让 use_llm=True 走到真实送模分支（测试环境无 key）。
+
+    v2.0.52 起模板模式不再记录「入模」条目，所以测注入必须走 LLM 分支。
+    """
+    captured = {}
+    orig = soma._agent._do_llm_call
+
+    def spy(prompt):
+        captured["prompt"] = prompt
+        return answer
+
+    soma._agent._do_llm_call = spy
+    return captured, orig
+
+
 def _seed(soma, n=9, uid="u1"):
     for i in range(n):
         soma.remember(f"经验{i}: 带团队时沟通成本随人数非线性上升，第{i}条观察",
@@ -78,8 +94,12 @@ class TestTraceRecorded:
                 activation_score=0.5, source="episodic")
             for i in range(10)
         ]
-        r = soma.reason("团队沟通成本高怎么办", user_id="u1",
-                        use_llm=False, _activated=fakes, _foci=[])
+        captured, orig = _mock_llm(soma)
+        try:
+            r = soma.reason("团队沟通成本高怎么办", user_id="u1",
+                            use_llm=True, _activated=fakes, _foci=[])
+        finally:
+            soma._agent._do_llm_call = orig
 
         assert r["memories"] == 10, "前提：激活了 10 条"
         tr = soma._trace_store.get_trace(r["answer_id"])
@@ -90,7 +110,11 @@ class TestTraceRecorded:
     def test_tracks_memory_age_and_source(self, soma):
         """要能区分「本人历史」和「全局知识」，并记下记忆年龄。"""
         _seed(soma)
-        r = soma.reason("团队沟通成本高怎么办", user_id="u1", use_llm=False)
+        captured, orig = _mock_llm(soma)
+        try:
+            r = soma.reason("团队沟通成本高怎么办", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
         tr = soma._trace_store.get_trace(r["answer_id"])
 
         assert tr["personal_count"] >= 1, "没记下个人记忆来源"
@@ -159,3 +183,185 @@ class TestFeedback:
 
         assert soma.answer_stats(user_id="u1")["positive_rate"] == 1.0
         assert soma.answer_stats(user_id="u2")["positive_rate"] == 0.0
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.52：下游验收发现的五个缺陷，全部补判据
+# ══════════════════════════════════════════════════════════════
+
+class TestStatsTimeWindow:
+    """v2.0.51 的 stats(days=N) 一传就崩：ambiguous column name: created_at。
+
+    JOIN 之后两张表都有 created_at，条件没带表别名。
+    """
+
+    def test_days_on_empty_db(self, soma):
+        st = soma.answer_stats(days=7)
+        assert st["answers_traced"] == 0
+        assert st["positive_rate"] is None
+
+    def test_days_with_data(self, soma):
+        _seed(soma)
+        r = soma.reason("团队沟通成本高", user_id="u1", use_llm=False)
+        soma.feedback(r["answer_id"], True, user_id="u1")
+
+        st = soma.answer_stats(days=7)
+        assert st["answers_traced"] >= 1
+        assert st["feedback_count"] >= 1
+
+    def test_days_and_user_together(self, soma):
+        _seed(soma)
+        soma.reason("团队成本", user_id="u1", use_llm=False)
+        st = soma.answer_stats(user_id="u1", days=30)
+        assert st["answers_traced"] >= 1
+
+
+class TestMedian:
+    """v2.0.51 对 [1,3] 返回 3.0 —— 用了 len//2 取上中位数。"""
+
+    def test_even_length_takes_mean(self, tmp_path):
+        from soma.memory.trace import AnswerTraceStore
+        import time as _t
+
+        class M:
+            def __init__(self, i, age):
+                self.id, self.timestamp, self.user_id = i, _t.time() - age * 86400, "u1"
+
+        store = AnswerTraceStore(tmp_path)
+        store.record("a1", user_id="u1",
+                     injected=[M("m1", 1), M("m2", 3)], prompt_chars=10)
+        assert store.stats()["median_memory_age_days"] == 2.0
+        store.close()
+
+    def test_odd_length_takes_middle(self, tmp_path):
+        from soma.memory.trace import AnswerTraceStore
+        import time as _t
+
+        class M:
+            def __init__(self, i, age):
+                self.id, self.timestamp, self.user_id = i, _t.time() - age * 86400, "u1"
+
+        store = AnswerTraceStore(tmp_path)
+        store.record("a1", user_id="u1",
+                     injected=[M("m1", 1), M("m2", 5), M("m3", 9)], prompt_chars=10)
+        assert store.stats()["median_memory_age_days"] == 5.0
+        store.close()
+
+
+class TestFeedbackAttribution:
+    """v2.0.51 让孤儿反馈和他人反馈都混进了正评比例。"""
+
+    def test_orphan_not_in_positive_rate(self, soma):
+        """★ 孤儿反馈（answer_id 找不到 trace）不进正评比例。"""
+        _seed(soma)
+        r = soma.reason("团队成本", user_id="u1", use_llm=False)
+        soma.feedback(r["answer_id"], False, user_id="u1")     # 唯一有效：差评
+        soma.feedback("ghost-1", True, user_id="u1")           # 孤儿好评
+        soma.feedback("ghost-2", True, user_id="u1")
+
+        st = soma.answer_stats()
+        assert st["positive_rate"] == 0.0, (
+            f"孤儿好评污染了正评比例（得到 {st['positive_rate']}）")
+        assert st["orphan_feedback"] == 2
+
+    def test_mismatched_user_detected(self, soma):
+        """★ A 给 B 的回答点赞要能识别出来。"""
+        _seed(soma, uid="u1")
+        r = soma.reason("团队成本", user_id="u2", use_llm=False)
+        soma.feedback(r["answer_id"], True, user_id="u3")      # 冒充
+        soma.feedback(r["answer_id"], True, user_id="u1")      # 再来一条有效
+
+        st = soma.answer_stats()
+        assert st["attribution_mismatch"] >= 1, "没检测到归属不一致"
+
+
+class TestSendBoundary:
+    """★ v2.0.51 最严重的问题：trace 记的不是实际送模的东西。
+
+    原因：reason 合成时调了 respond()，而 respond 是完整管道 ——
+    它会重新拆解、重新激活、重新组装 prompt。实测两者差 2979 字符。
+    """
+
+    def test_prompt_chars_matches_actual(self, soma):
+        from soma.base import ActivatedMemory, MemoryUnit
+
+        fakes = [ActivatedMemory(
+            memory=MemoryUnit(id=f"m{i}", content=f"注入{i}", user_id="u1"),
+            activation_score=0.5, source="episodic") for i in range(5)]
+
+        captured = {}
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                              "回答" * 60)[1]
+        try:
+            r = soma.reason("团队成本", user_id="u1", use_llm=True,
+                            _foci=[], _activated=fakes)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        tr = soma._trace_store.get_trace(r["answer_id"])
+        actual = len(captured.get("p", ""))
+        assert tr["prompt_chars"] == actual, (
+            f"trace 记 {tr['prompt_chars']} 字，实际送模 {actual} 字 —— "
+            f"埋点记的不是真正进 prompt 的东西")
+        assert tr["final_prompt_chars"] == actual
+
+    def test_injected_actually_in_prompt(self, soma):
+        """trace 记的每条注入，内容都要真的出现在送模 prompt 里。"""
+        from soma.base import ActivatedMemory, MemoryUnit
+
+        fakes = [ActivatedMemory(
+            memory=MemoryUnit(id=f"m{i}", content=f"独特标记ZQ{i}",
+                              user_id="u1"),
+            activation_score=0.5, source="episodic") for i in range(3)]
+
+        captured = {}
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                              "回答" * 60)[1]
+        try:
+            r = soma.reason("团队成本", user_id="u1", use_llm=True,
+                            _foci=[], _activated=fakes)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        final = captured.get("p", "")
+        tr = soma._trace_store.get_trace(r["answer_id"])
+        assert len(tr["injected_ids"]) == 3
+        for i in range(3):
+            assert f"ZQ{i}" in final, f"第 {i} 条注入不在最终 prompt 里"
+
+
+class TestTemplateNoInjection:
+    """v2.0.51 在零 LLM 模板分支也记了 5 个「入模」条目 —— 凭空捏造。"""
+
+    def test_template_records_no_injection(self, soma):
+        _seed(soma)
+        r = soma.reason("团队沟通成本高", user_id="u1", use_llm=False)
+        tr = soma._trace_store.get_trace(r["answer_id"])
+
+        assert tr["framework_mode"] == "template"
+        assert tr["injected_ids"] == [], (
+            "模板模式没调 LLM，不该有「入模」记录")
+        assert tr["prompt_chars"] == 0
+
+
+class TestUserIdAtLlmBoundary:
+    """v2.0.51 内层 LLM 边界收到空 UID。"""
+
+    def test_llm_gets_user_id(self, soma):
+        seen = {}
+        orig_do = soma._agent._do_llm_call
+
+        def spy(prompt):
+            seen["uid"] = getattr(soma._agent._call_ctx, "user_id", None)
+            return "回答" * 60
+
+        soma._agent._do_llm_call = spy
+        try:
+            soma.reason("团队成本", user_id="u1", use_llm=True, _foci=[])
+        finally:
+            soma._agent._do_llm_call = orig_do
+
+        assert seen.get("uid") == "u1", (
+            f"LLM 边界收到的 UID 是 {seen.get('uid')!r}，应为 'u1'")
