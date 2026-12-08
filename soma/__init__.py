@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.50"
+    __version__ = "2.0.51"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -240,6 +240,8 @@ class SOMA:
         # v0.10.0: 记忆分层组件（延迟初始化）
         self._scene_store: Optional[SceneStore] = None
         self._profile_store: Optional[ProfileStore] = None
+        # v2.0.51: 回答级追踪（注入清单 + 反馈）。懒初始化，见 _ensure_trace_store
+        self._trace_store = None
         self._capture_pipeline: Optional[CapturePipeline] = None
 
     def __getattr__(self, name):
@@ -680,13 +682,28 @@ class SOMA:
             (use_llm == "auto" and complexity >= 3)
         )
 
+        synthesis_prompt = ""      # v2.0.51: 供 trace 记录输入长度
+        _verify_used = False       # v2.0.51: 这次是否带了检验指令
         if should_use_llm:
             try:
+                # v2.0.51: 检验式框架 —— 把「展开」变成「展开 + 自检」。
+                # 2.0.50 消融实验显示：模型为了让每个维度都有内容会编造数字
+                # 和术语（盲评抓到「指数衰减缺乏依据」「n·log n 无据」等）。
+                # 规律本身没问题，问题在填充。所以要求它边写边说明依据，
+                # 并对最容易产生幻觉的规律做一次反向检验。
+                from soma.verify import build_verify_block
+                _law_ids = [getattr(f, "law_id", str(f)) for f in foci]
+                _verify_block = build_verify_block(_law_ids)
+                # v2.0.51 圣贤表达层：知之为知之 + 阴阳代价 + 反伪精确
+                from soma.voice import build_voice_block
+                _voice_block = build_voice_block(confidence)
                 synthesis_prompt = (
                     f"基于以下多维度推理分析，生成一个结构化综合回答:\n\n"
                     f"问题: {problem}\n\n推理:\n{template_answer[:1500]}\n\n"
                     f"要求: 保留核心维度分析，语言更精炼，给出明确建议。"
+                    f"{_verify_block}{_voice_block}"
                 )
+                _verify_used = bool(_verify_block)
                 llm_result = self._agent.respond(synthesis_prompt, skip_record=True)
                 if llm_result and len(llm_result) > 50:
                     answer = llm_result[:3000]
@@ -702,6 +719,11 @@ class SOMA:
 
         if not llm_used:
             answer_parts.append(f"\n> 置信度: {confidence:.0%} | 推理维度: {len(reasoning_steps)} | 证据: {len(activated)} 条")
+            # v2.0.51: 纯本地模板也给不确定声明 —— 圣贤不假装什么都知道
+            from soma.voice import uncertainty_label
+            _label = uncertainty_label(confidence)
+            if _label:
+                answer_parts.append(_label)
             answer = "\n".join(answer_parts)
 
         elapsed_ms = (time.time() - t0) * 1000
@@ -711,8 +733,33 @@ class SOMA:
         estimated_answer_tokens = len(answer) // 3
         tokens_saved = estimated_prompt_tokens + estimated_answer_tokens
 
+        # v2.0.51: 落一条回答追踪 —— 记下「最终注入了哪几条记忆」，
+        # 而不是线上那套「候选/激活条数」。产品层拿 answer_id 挂反馈按钮，
+        # 两者用同一个键连接，才能算出真实好评率。
+        #
+        # ⚠️ 这里必须是 activated[:5] 而不是 activated ——
+        #    prompt 组装时记忆证据用的是 `for am in activated[:5]`（见上文），
+        #    记全部就等于把「候选」当成了「最终注入」，正是下游踩过的坑。
+        import uuid as _uuid
+        answer_id = _uuid.uuid4().hex
+        _injected_in_prompt = activated[:5] if activated else []
+        try:
+            self._ensure_trace_store().record(
+                answer_id,
+                user_id=user_id,
+                injected=_injected_in_prompt,
+                prompt_chars=len(synthesis_prompt or problem),
+                confidence=confidence,
+                framework_mode=("verify" if _verify_used and reasoning_steps
+                                else "expand" if reasoning_steps else "bare"),
+            )
+        except Exception as _e:
+            # 追踪失败绝不能影响回答本身
+            _log.warning("回答追踪写入失败: %s", _e)
+
         return {
             "answer": answer,
+            "answer_id": answer_id,        # v2.0.51: 供 feedback() 使用
             "foci": [{"law_id": getattr(f, 'law_id', str(f)), "dimension": getattr(f, 'dimension', '')[:120]}
                      for f in foci],
             "memories": len(activated),
@@ -2029,6 +2076,69 @@ class SOMA:
         return self._agent.evolver.get_thought_templates()
 
     # ── v0.10.0: 记忆分层方法 ──────────────────────────────────
+
+    def feedback(self, answer_id: str, positive: bool, user_id: str = "",
+                 note: str = "") -> dict:
+        """写一条回答级反馈（v2.0.51）。
+
+        ## 为什么需要这个接口
+
+        下游生产环境全站没有点赞/点踩入口 —— 想算「回答好评率」，
+        只能靠自然语言识别，30,355 条回答里只抓到 59-77 条正向信号（约 0.3%）。
+        也就是说「用户满意度高」这句话在数据上无法验证。
+
+        产品层在每条回答下挂 👍/👎，把 `reason()` 返回的 `answer_id`
+        原样传进来即可。
+
+        返回里 `traced` 表示这个 answer_id 是否在追踪表里 ——
+        `traced=False` 意味着埋点没接通（传错 id 或追踪被关），
+        这种反馈会记为「孤儿反馈」，不计入覆盖率。
+        """
+        store = self._ensure_trace_store()
+        traced = store.add_feedback(
+            answer_id, positive, user_id=user_id, note=note)
+        return {
+            "ok": True,
+            "answer_id": answer_id,
+            "traced": traced,
+            "note": "" if traced else (
+                "该 answer_id 没有对应的追踪记录 —— 检查产品层是否传错了 id"),
+        }
+
+    def answer_stats(self, user_id: str = "", days: Optional[float] = None) -> dict:
+        """真实好评率 + 注入统计（v2.0.51）。
+
+        ⚠️ 读法：
+          · `positive_rate` 的分母是**有效反馈数**，不是回答数 ——
+            没反馈不代表差评
+          · `feedback_coverage` 才是「有多少回答被评过」（恒 ≤ 1）
+          · `orphan_feedback` > 0 说明埋点没接通
+          · `avg_injected_personal` 是每次回答真正进 prompt 的个人记忆条数 ——
+            和「库存条数」不是一回事
+        """
+        store = self._ensure_trace_store()
+        return store.stats(user_id=user_id, days=days)
+
+    def _ensure_trace_store(self):
+        """懒初始化回答追踪存储（v2.0.51）。
+
+        ## 为什么要有它
+
+        下游生产数据显示：线上只能看到「候选/激活条数」，看不到
+        **最终进了 prompt 的到底是哪几条**。某用户有 336 条存量记忆，
+        但每次激活平均只带 2.95 条候选 —— 这个断层无法证明也无法证伪。
+
+        另一件事：产品里没有点赞/点踩入口，所以「好评率高」在数据上
+        无法验证（30,355 条回答里只识别出 59-77 条正向自然语言信号）。
+
+        这张表就是为这两件事准备的：answer_traces 记注入清单，
+        answer_feedback 记回答级反馈，用 answer_id 连接。
+        """
+        if self._trace_store is None:
+            from soma.memory.trace import AnswerTraceStore
+            persist = self._config.episodic_persist_dir
+            self._trace_store = AnswerTraceStore(persist)
+        return self._trace_store
 
     def _ensure_layered_memory(self):
         """延迟初始化分层记忆组件（SceneStore + ProfileStore + CapturePipeline）"""

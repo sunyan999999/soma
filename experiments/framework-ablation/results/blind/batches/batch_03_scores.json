@@ -1,0 +1,445 @@
+{
+  "_说明": "把每份答案的 6 个维度分数（0-5）与总体排序填进来，回传即可",
+  "items": [
+    {
+      "index": 20,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 21,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 22,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 23,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 24,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 25,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 26,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 27,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 28,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    },
+    {
+      "index": 29,
+      "scores": {
+        "甲": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "乙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丙": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        },
+        "丁": {
+          "切题": null,
+          "洞察": null,
+          "论证": null,
+          "具体": null,
+          "准确": null,
+          "结构": null
+        }
+      },
+      "rank": [
+        "",
+        "",
+        "",
+        ""
+      ],
+      "reason": ""
+    }
+  ]
+}

@@ -7,6 +7,122 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.51] — 2026-12-08
+
+**从「更聪明」转向「可测量 + 有分寸」。**
+
+三条线索汇合：
+
+1. 2.0.50 的四组消融实验证明：**和模型比推理是死路**（裸模型 15 题拿 10 次第一，成本低 231 倍）
+2. 下游生产数据证明：**粘性是真的**（p50 30 轮、36% 超 100 轮、复访间隔 3.2 天），但**满意度无法测量**（产品没有点赞/点踩入口）
+3. 盲评模型指出的错误全是同一类：**为了让每个维度都有内容而编造**（「指数衰减缺乏依据」「n·log n 无据」「40%/25% 伪精确」）
+
+所以这一版做三件事：**先能测量，再让推理有据，最后让表达有分寸。**
+
+### 一、可测量性（P0）
+
+#### `answer_traces` —— 记「最终注入了什么」
+
+线上监控的 `memory_count` 是**候选数**，不是最终进 prompt 的条数。下游的实际分布是：
+
+```
+某用户 336 条存量记忆 → 每次激活平均 2.95 条候选 → 实际进 prompt 的可能更少
+```
+
+这个断层一直无法证明。现在每次 `reason()` 落一条 trace：
+
+```python
+tr = soma._trace_store.get_trace(answer_id)
+# {
+#   "injected_ids":    ["..."],       # 真正进 prompt 的记忆 id
+#   "injected_ages":   [3.0, 40.0],   # 每条记忆的年龄（天）
+#   "personal_count":  2,             # 本人历史
+#   "global_count":    1,             # 全局知识
+#   "prompt_chars":    1200,
+#   "framework_mode":  "verify",       # verify / expand / bare
+# }
+```
+
+⚠️ 记的是 `activated[:5]` 而不是全部 —— prompt 组装时记忆证据只取前 5 条，
+记全部就等于把「候选」当成了「最终注入」。
+
+#### `soma.feedback()` —— 让「好评率」变成可算的数
+
+产品层在回答下挂 👍/👎，把 `reason()` 返回的 `answer_id` 传进来：
+
+```python
+soma.feedback(answer_id, positive=True, user_id="u1")
+soma.answer_stats(user_id="u1")
+```
+
+`answer_stats()` 的两个读法陷阱已经在返回值里标好：
+
+- `positive_rate` 的分母是**有效反馈数**，不是回答数 —— 没反馈不代表差评
+- `feedback_coverage` 才是「有多少回答被评过」
+- `orphan_feedback > 0` 说明 answer_id 对不上，**埋点没接通**
+
+### 二、检验式框架（P1）
+
+**不砍七条规律**——它们是人类验证过的。问题在**填充**。
+
+给每条规律配一个**镜像问题**，拼进同一次生成的 prompt（零额外 LLM 调用）：
+
+| 规律 | 镜像问题 |
+|---|---|
+| analogical_reasoning | **这个类比在哪里不成立？** |
+| evolutionary_lens | 这条演化路径有证据，还是编的？ |
+| first_principles | 你拆到的「基本事实」真的不能再拆了吗？ |
+| systems_thinking | 有没有漏掉的要素？边界画对了吗？ |
+
+**类比排第一**——实验里被指出的错误大半是跨域外推过度
+（「把航空报告保护泛化为匿名免责」「把排障经验误当普遍原则」）。
+
+### 三、圣贤表达层（P2）
+
+按置信度分级，直接对应三句话：
+
+| 置信度 | 行为 | 出处 |
+|---|---|---|
+| ≥0.8 | **不啰嗦**（不额外加要求） | 老子：知者不言 |
+| 0.5-0.8 | 「这点我拿不准」 | 孔子：知之为知之 |
+| <0.5 | 「这个问题我确实不知道，以下只是推测方向」 | 孔子 / 庄子 |
+
+外加两条硬要求，**不管置信度都加**：
+
+1. **阴阳代价**：给任何建议，必须说明它牺牲了什么
+   （《易经》一阴一阳之谓道 —— 有利必有弊）
+2. **反伪精确**：没有可靠来源的数字不写
+   （实验里被盲评抓最多的一条）
+
+模板模式（不调 LLM）也会在答案末尾追加不确定声明 ——
+圣贤不假装什么都知道。
+
+### 判据（+30 条）
+
+| 文件 | 数量 | 覆盖 |
+|---|---:|---|
+| `test_answer_trace.py` | 8 | trace 只记实际注入的 5 条；来源与年龄；覆盖率恒 ≤1；孤儿反馈识别 |
+| `test_verify_framework.py` | 11 | 类比镜像必须点名失效处；纪律进 prompt；framework_mode 记 verify |
+| `test_voice_layer.py` | 11 | 高置信不啰嗦；代价必须说；反伪精确；模板分支有声明 |
+
+### 注入自证（全部变红）
+
+```
+trace 记全部 activated          → test_records_only_injected 红
+覆盖率用反馈数/trace数           → test_coverage_never_exceeds_one 红
+类比镜像只写「注意类比」          → test_analogy_mirror_is_specific 红
+删除检验块                      → test_prompt_has_discipline 红
+去掉代价要求                    → test_cost_required 红
+去掉反伪精确                    → test_no_false_precision 红
+```
+
+> 其中两条判据第一版写错了：一条被 `BASE_DISCIPLINE` 兜底（它也有「哪里不成立」），
+> 一条因为 `activate` 召回不足 5 条而没有区分力。都改成精确注入后才抓到注入。
+
+全量回归 **1571 passed × 2 轮**零回归。
+
+---
+
 ## [2.0.50] — 2026-12-07
 
 **稳定版：召回口径重标定 + 向量通道补齐 + 一条被下游抓到的测量偏差。**
