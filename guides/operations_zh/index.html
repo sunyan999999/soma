@@ -18,7 +18,7 @@
         <link rel="prev" href="../activation-determinism_zh/">
       
       
-        <link rel="next" href="../../articles/soma-vs-mem0/">
+        <link rel="next" href="../../milestone-2042-2050_zh/">
       
       
         
@@ -733,10 +733,49 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#memory-20492050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        四、读懂 memory 维度分数 —— 2.0.49/2.0.50 之间的口径断点
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="四、读懂 memory 维度分数 —— 2.0.49/2.0.50 之间的口径断点">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        规模解耦已实证（2.0.50，下游生产验证）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        顺带一个观察：全局知识在真实查询里的占比
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#decompose_with_meta-activate_with_meta" class="md-nav__link">
     <span class="md-ellipsis">
       
-        四、decompose_with_meta() / activate_with_meta() —— 看系统「怎么想的」
+        五、decompose_with_meta() / activate_with_meta() —— 看系统「怎么想的」
       
     </span>
   </a>
@@ -744,7 +783,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_8" class="md-nav__link">
+  <a href="#_9" class="md-nav__link">
     <span class="md-ellipsis">
       
         一页速查
@@ -758,6 +797,33 @@
   
 </nav>
       
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../milestone-2042-2050_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.0.42→2.0.50 里程碑
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -784,10 +850,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_12" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_13" >
         
           
-          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="">
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="">
             
   
   
@@ -805,8 +871,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_12">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_13">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1181,10 +1247,49 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#memory-20492050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        四、读懂 memory 维度分数 —— 2.0.49/2.0.50 之间的口径断点
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="四、读懂 memory 维度分数 —— 2.0.49/2.0.50 之间的口径断点">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        规模解耦已实证（2.0.50，下游生产验证）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        顺带一个观察：全局知识在真实查询里的占比
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#decompose_with_meta-activate_with_meta" class="md-nav__link">
     <span class="md-ellipsis">
       
-        四、decompose_with_meta() / activate_with_meta() —— 看系统「怎么想的」
+        五、decompose_with_meta() / activate_with_meta() —— 看系统「怎么想的」
       
     </span>
   </a>
@@ -1192,7 +1297,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_8" class="md-nav__link">
+  <a href="#_9" class="md-nav__link">
     <span class="md-ellipsis">
       
         一页速查
@@ -1223,7 +1328,7 @@
 
 
 <h1 id="_1">运维与自检 —— 升级后先跑医生<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p><em>适用于 soma-wisdom ≥ 2.0.48</em></p>
+<p><em>适用于 soma-wisdom ≥ 2.0.48；其中「四、memory 维度分数」的口径以 2.0.50 为准</em></p>
 <p>这一页讲三个<strong>只读或默认不落盘</strong>的运维接口。它们回答的是同一类问题：</p>
 <blockquote>
 <p>我的 SOMA 现在状态对吗？有没有悄悄坏掉的地方？</p>
@@ -1355,19 +1460,86 @@
 <h3 id="_7">什么时候用<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
 <p>真实数据里不一定有冗余。某下游生产库 49 条画像里只有 1 组（同一品牌
 理念的两种表述）。跑 dry-run 看 <code>merged</code> 是不是 0，是就说明不用管。</p>
-<h2 id="decompose_with_meta-activate_with_meta">四、<code>decompose_with_meta()</code> / <code>activate_with_meta()</code> —— 看系统「怎么想的」<a class="headerlink" href="#decompose_with_meta-activate_with_meta" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">out</span> <span class="o">=</span> <span class="n">soma</span><span class="o">.</span><span class="n">decompose_with_meta</span><span class="p">(</span><span class="s2">"团队沟通成本高怎么办"</span><span class="p">)</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># {"confidence": 0.2, "insufficient": true, "source": "random_fallback",</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1">#  "triggered_laws": [], "note": "问题中没有命中任何规律的触发词…", "foci": [...]}</span>
+<h2 id="memory-20492050">四、读懂 memory 维度分数 —— 2.0.49/2.0.50 之间的口径断点<a class="headerlink" href="#memory-20492050" title="Permanent link">&para;</a></h2>
+<p>如果你在看历史基准数据，这里有个坑：</p>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th style="text-align: right;">memory</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2.0.48 及之前</td>
+<td style="text-align: right;">79.2</td>
+<td>测试记忆混在全局区，候选 33k，top_k=50</td>
+</tr>
+<tr>
+<td><strong>2.0.49</strong></td>
+<td style="text-align: right;"><strong>99.8</strong></td>
+<td>测试记忆隔离到 <code>_benchmark</code>，候选 1.6k，top_k 仍 50</td>
+</tr>
+<tr>
+<td><strong>2.0.50 起</strong></td>
+<td style="text-align: right;"><strong>98.0</strong>（33k 生产库实测）</td>
+<td>固定 top_k=10 + 40 条干扰，与库规模无关</td>
+</tr>
+</tbody>
+</table>
+<p><strong>2.0.49 的 99.8 不是能力提升，是候选集缩了 20 倍。</strong></p>
+<p>2.0.50 把测量改成「能否从 50 条候选里精确定位 10 条」，不再随库大小放大
+top_k —— 否则大库永远满分，排序能力根本测不出来。</p>
+<p>跨 2.0.49 比较 memory 分没有意义，请标注口径。</p>
+<h3 id="2050">规模解耦已实证（2.0.50，下游生产验证）<a class="headerlink" href="#2050" title="Permanent link">&para;</a></h3>
+<p>同一份代码、只换 persist 目录，各跑 3 轮 memory 维度：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>小型（空库）        recall 10/10、10/10、10/10
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>大型（33,391 条）   recall 10/10、10/10、10/10
+</code></pre></div>
+<p>两边的候选池恒为「10 条测试 + 40 条干扰 = 50」，与全库规模无关。</p>
+<p>完整 4 轮基准里出现一次 9/10 —— 是 <code>_benchmark</code> 命名空间里历史遗留条目的
+干扰，不是规模效应。可以用这句查：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">episodic_memories</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">user_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'_benchmark'</span><span class="p">;</span>
+</code></pre></div>
+<h3 id="_8">顺带一个观察：全局知识在真实查询里的占比<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h3>
+<p>2.0.50 把向量通道也接上全局知识后，30 题抽样（141 次激活）：</p>
+<table>
+<thead>
+<tr>
+<th>查询类型</th>
+<th style="text-align: right;">本人记忆</th>
+<th style="text-align: right;">全局知识</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>个人提问</td>
+<td style="text-align: right;">97.3%</td>
+<td style="text-align: right;">2.7%</td>
+</tr>
+<tr>
+<td>知识类问题</td>
+<td style="text-align: right;">72.9%</td>
+<td style="text-align: right;"><strong>27.1%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>「问自己的事给个人的，问知识给公共的」——这是全局通道该有的行为。
+2.0.49 时全局只占 0.8%，因为向量通道还没接上。</p>
+<h2 id="decompose_with_meta-activate_with_meta">五、<code>decompose_with_meta()</code> / <code>activate_with_meta()</code> —— 看系统「怎么想的」<a class="headerlink" href="#decompose_with_meta-activate_with_meta" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">out</span> <span class="o">=</span> <span class="n">soma</span><span class="o">.</span><span class="n">decompose_with_meta</span><span class="p">(</span><span class="s2">"团队沟通成本高怎么办"</span><span class="p">)</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c1"># {"confidence": 0.2, "insufficient": true, "source": "random_fallback",</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1">#  "triggered_laws": [], "note": "问题中没有命中任何规律的触发词…", "foci": [...]}</span>
 </code></pre></div>
 <p><code>insufficient=true</code> 表示<strong>这个问题框架覆盖不足</strong> —— 结果可以看，但别当主要依据。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">acts</span><span class="p">,</span> <span class="n">meta</span> <span class="o">=</span> <span class="n">hub</span><span class="o">.</span><span class="n">activate_with_meta</span><span class="p">(</span><span class="n">foci</span><span class="p">)</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="c1"># meta: {"foci_processed": 5, "foci_skipped": 2, "stopped_early": true,</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="c1">#        "stop_reason": "候选已达 6 条（≥ top_k×2.0），剩余焦点权重低于阈值…"}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">acts</span><span class="p">,</span> <span class="n">meta</span> <span class="o">=</span> <span class="n">hub</span><span class="o">.</span><span class="n">activate_with_meta</span><span class="p">(</span><span class="n">foci</span><span class="p">)</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1"># meta: {"foci_processed": 5, "foci_skipped": 2, "stopped_early": true,</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1">#        "stop_reason": "候选已达 6 条（≥ top_k×2.0），剩余焦点权重低于阈值…"}</span>
 </code></pre></div>
 <p><code>stopped_early=true</code> 说明收益递减时提前停了检索 —— 返回结果不受影响。</p>
 <hr />
-<h2 id="_8">一页速查<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h2>
+<h2 id="_9">一页速查<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
