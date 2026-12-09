@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.53"
+    __version__ = "2.0.54"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -133,6 +133,9 @@ class SOMA:
         # v2.0.42：知止不殆 —— 收益递减时停止检索（三个条件同时满足才停）
         # v2.0.51: 检验式框架开关（关掉 = 退回 2.0.50 纯展开）
         verify_framework: bool = True,
+        # v2.0.54: 圣贤表达层开关（关掉 = 退回 2.0.50 表达）。
+        # 下游可以先只上埋点：verify_framework=False, voice_layer=False
+        voice_layer: bool = True,
         activation_early_stop: bool = True,
         # v2.0.16: 注入外部嵌入器（通常来自 get_shared_embedder()），使多个实例
         # 复用同一份 ONNX 会话，不再随实例数各自占用原生内存。
@@ -194,6 +197,7 @@ class SOMA:
             warmup_on_init=warmup_on_init,
             semantic_inject_kinds=semantic_inject_kinds,
             verify_framework=verify_framework,
+            voice_layer=voice_layer,
             activation_early_stop=activation_early_stop,
             orchestration_mode=orchestration_mode,
             orchestration_top_k=orchestration_top_k,
@@ -716,7 +720,9 @@ class SOMA:
                                  else "")
                 # v2.0.51 圣贤表达层：知之为知之 + 阴阳代价 + 反伪精确
                 from soma.voice import build_voice_block
-                _voice_block = build_voice_block(confidence)
+                _voice_block = (build_voice_block(confidence)
+                                if getattr(self._config, "voice_layer", True)
+                                else "")
                 synthesis_prompt = (
                     f"基于以下多维度推理分析，生成一个结构化综合回答:\n\n"
                     f"问题: {problem}\n\n推理:\n{_analysis_text[:1500]}"
@@ -758,7 +764,8 @@ class SOMA:
             answer_parts.append(f"\n> 置信度: {confidence:.0%} | 推理维度: {len(reasoning_steps)} | 证据: {len(activated)} 条")
             # v2.0.51: 纯本地模板也给不确定声明 —— 圣贤不假装什么都知道
             from soma.voice import uncertainty_label
-            _label = uncertainty_label(confidence)
+            _label = (uncertainty_label(confidence)
+                      if getattr(self._config, "voice_layer", True) else None)
             if _label:
                 answer_parts.append(_label)
             answer = "\n".join(answer_parts)

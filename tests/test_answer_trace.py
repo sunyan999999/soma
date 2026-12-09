@@ -473,3 +473,37 @@ class TestCloseReleasesTrace:
         import sqlite3
         with pytest.raises(Exception):
             s._trace_store._conn.execute("SELECT 1")
+
+
+class TestFeatureSwitches:
+    """v2.0.54：verify/voice 各自可关 —— 下游要分批上线。"""
+
+    def test_voice_off_removes_requirements(self, soma):
+        captured = {}
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                              "答" * 60)[1]
+        try:
+            soma.reason("生物进化对组织变革有什么启示", user_id="u1",
+                        use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+        assert "代价" in captured.get("p", ""), "默认应开启"
+
+    def test_both_off_is_clean(self, tmp_path):
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False,
+                  verify_framework=False, voice_layer=False)
+        captured = {}
+        orig = s._agent._do_llm_call
+        s._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                           "答" * 60)[1]
+        try:
+            s.reason("生物进化对组织变革有什么启示", user_id="u1", use_llm=True)
+        finally:
+            s._agent._do_llm_call = orig
+        p = captured.get("p", "")
+        assert "写作时请遵守" not in p, "verify 关了却还有检验指令"
+        assert "代价" not in p, "voice 关了却还有代价要求"
+        s.close()

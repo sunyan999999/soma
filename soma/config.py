@@ -75,6 +75,9 @@ class SOMAConfig(BaseModel):
     # v2.0.51: 检验式框架 —— 生成时附带「自检」指令（说明依据、类比失效处、
     # 无来源不写数字）。关掉就退回 2.0.50 的纯展开行为。
     verify_framework: bool = True
+    # v2.0.54: 圣贤表达层开关（不确定分级 + 代价要求 + 反伪精确）。
+    # 关掉 = 退回 2.0.50 的表达方式。与 verify_framework 独立，便于分批上线。
+    voice_layer: bool = True
     activation_early_stop: bool = True
     activation_min_foci: int = 1
     activation_saturation_ratio: float = 2.0
