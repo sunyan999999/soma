@@ -864,6 +864,10 @@ class SOMA_Agent:
             if time.time() - ts < ttl:
                 return answer
 
+        # v2.0.53: 记录「真正送进模型的 prompt 长度」—— 供 trace 的
+        # final_prompt_chars 独立核对。不能用调用方自己算的长度，
+        # 那和 prompt_chars 同源，等于没核对（下游验收指出了这一点）。
+        self._last_prompt_len = len(prompt)
         # 命中缓存 = 没有真实请求 = 不产生 token，因此计数只发生在 _do_llm_call
         self._call_ctx.user_id = user_id
         try:

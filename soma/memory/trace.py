@@ -232,8 +232,19 @@ class AnswerTraceStore:
         n_positive = int(row[1] or 0)
 
         # ── 2. 有 trace 且归属一致的反馈（这才是可信的正评分母）
+        #
+        # ★ v2.0.53：时间窗必须按**回答时间**（t.created_at）卡，不能按反馈时间。
+        #   否则会出现「8 天前的回答今天被评价」的情形：
+        #     · 分母只数窗口内的回答（1 条）
+        #     · 分子却数窗口内的反馈（2 条，含那条 8 天前回答的）
+        #     → 覆盖率算出 2.0（>1），下游实测复现。
+        #   反馈事件本身的时间窗另报，不混进覆盖率。
         good_clause, good_vals = _w(
             "f.", "t.answer_id IS NOT NULL AND (f.user_id = t.user_id OR f.user_id = '')")
+        # 把 f.created_at 的条件换成 t.created_at
+        if cutoff is not None:
+            good_clause = good_clause.replace(
+                "f.created_at >= ?", "t.created_at >= ?")
         crow = self._conn.execute(
             f"""SELECT COUNT(*), SUM(f.positive) FROM answer_feedback f
                 JOIN answer_traces t ON f.answer_id = t.answer_id

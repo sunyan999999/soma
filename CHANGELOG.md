@@ -7,6 +7,95 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.53] — 2026-12-09
+
+**下游第二次验收：2.0.52 五项通过，三项仍失败。这一版修那三项。**
+
+### ★ 长问题时记忆被整段截掉，trace 却照记
+
+这是 2.0.51 就埋下、到 2.0.52 都还在的问题。
+
+模板组装时记忆证据排在最后：
+
+```
+template_answer = "## 问题分析\n\n{problem}" + 各维度分析 + "## 相关记忆证据"
+```
+
+而 LLM 合成用的是 `template_answer[:1500]`。
+
+**长问题（维度多、正文长）时，记忆段落落在 1500 字符之外，被整段截掉** ——
+但 trace 仍然记 `activated[:5]`。
+
+下游用 1450 字符的长问题实测：completion 里 **0 个记忆标记**，
+trace 记了 `m1..m5`。追踪又变成假的。
+
+修法：把记忆段单独构建，不参与截断。
+
+```python
+_analysis_text = "\n".join(answer_parts)       # 维度分析（会被截断）
+_memory_block  = "## 相关记忆证据\n..."          # 记忆（永不截断）
+
+# 模板模式：完整输出
+template_answer = _analysis_text + "\n" + _memory_block
+# LLM prompt：分析截断，记忆完整
+f"推理:\n{_analysis_text[:1500]}{_memory_block}"
+```
+
+实测：长问题从 0/5 恢复到 5/5。
+
+### 跨窗口覆盖率仍会 > 1
+
+2.0.52 修了 `ambiguous column name`，但没修**分子分母时间窗不一致**：
+
+```
+8 天前的回答（窗口外）今天被评价
++ 本周的回答（窗口内）本周被评价
+→ 分母「本周回答数」= 1
+→ 分子「本周反馈数」= 2
+→ 覆盖率 = 2.0
+```
+
+修法：覆盖率的分子分母都按**回答时间**（`t.created_at`）卡。
+反馈事件自身的时间窗另报，不混进覆盖率。
+
+### `SOMA.close()` 不关 trace 连接
+
+下游指出：close 之后 `_trace_store._conn` 仍可 SELECT。已补。
+
+### `final_prompt_chars` 同源赋值，自检无效
+
+2.0.52 里：
+
+```python
+prompt_chars=_final_len,        # ← 同一个变量
+final_prompt_chars=_final_len,  # ← 所以永远相等
+```
+
+下游一针见血：**「0 本身不能独立证明送模边界一致」**。
+
+修法：`final_prompt_chars` 改从 LLM 边界取 —— `agent._call_llm()` 里记录
+`_last_prompt_len = len(prompt)`，`reason` 调用后读它。现在两个值独立测量，
+不等就说明中间有人又改了 prompt。
+
+### 一条保留的选择
+
+反馈的 `user_id` 传空时仍按兼容分支接受（记为全局有效）。下游提醒产品必须
+从认证身份传 UID，不能依赖 SDK 实现鉴权 —— 这条写进 `feedback()` 文档了，
+但没改行为（改了会破坏现有集成）。
+
+### 判据（+4 条）
+
+| 判据 | 注入后 |
+|---|---|
+| 长问题的 5 条记忆都真的进 prompt | 改回 `template_answer[:1500]` → **红**（0 == 5） |
+| 跨窗口覆盖率 ≤ 1 | 分子改回按反馈时间 → **红** |
+| `final_prompt_chars` 独立测量 | — |
+| `close()` 释放 trace 连接 | — |
+
+全量 **1586 passed** 零回归。
+
+---
+
 ## [2.0.52] — 2026-12-09
 
 **修复 2.0.51 埋点的五个缺陷 —— 其中一个是致命的：追踪记的不是真正送进模型的东西。**

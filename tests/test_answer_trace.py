@@ -365,3 +365,111 @@ class TestUserIdAtLlmBoundary:
 
         assert seen.get("uid") == "u1", (
             f"LLM 边界收到的 UID 是 {seen.get('uid')!r}，应为 'u1'")
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.53：下游第二次验收发现的三个遗留问题
+# ══════════════════════════════════════════════════════════════
+
+class TestLongProblemInjection:
+    """★ 长问题时记忆被 template_answer[:1500] 整段截掉，trace 却照记。
+
+    下游用 1450 字符的长问题实测：completion 里 0 个记忆标记，
+    trace 却记了 m1..m5。
+    """
+
+    def test_long_problem_keeps_memories(self, soma):
+        from soma.base import ActivatedMemory, MemoryUnit
+
+        fakes = [ActivatedMemory(
+            memory=MemoryUnit(id=f"m{i}", content=f"标记LL{i}", user_id="u1"),
+            activation_score=0.5, source="episodic") for i in range(7)]
+
+        captured = {}
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                              "答" * 80)[1]
+        try:
+            long_q = "关于团队沟通成本随组织规模扩大而上升的问题，" * 80
+            r = soma.reason(long_q, user_id="u1", use_llm=True,
+                            _activated=fakes, _foci=[])
+        finally:
+            soma._agent._do_llm_call = orig
+
+        prompt = captured.get("p", "")
+        tr = soma._trace_store.get_trace(r["answer_id"])
+        hit = sum(1 for i in range(7) if f"LL{i}" in prompt)
+
+        assert len(tr["injected_ids"]) == 5
+        assert hit == 5, (
+            f"trace 记了 5 条，但只有 {hit} 条真的进了 prompt —— "
+            f"长问题的记忆被 1500 字符截断吃掉了")
+
+
+class TestCoverageTimeWindow:
+    """★ 跨窗口覆盖率错误：8 天前的回答今天被评价，覆盖率算成 2.0。"""
+
+    def test_coverage_never_exceeds_one_across_windows(self, tmp_path):
+        import time as _t
+        from soma.memory.trace import AnswerTraceStore
+
+        class M:
+            def __init__(self, i, a):
+                self.id, self.timestamp, self.user_id = i, _t.time() - a * 86400, "u1"
+
+        store = AnswerTraceStore(tmp_path)
+        # 8 天前的回答（窗口外）
+        store.record("old", user_id="u1", injected=[M("m1", 8)],
+                     prompt_chars=10, now=_t.time() - 8 * 86400)
+        # 本周的回答（窗口内）
+        store.record("new", user_id="u1", injected=[M("m2", 1)], prompt_chars=10)
+        # 两条都在本周被评价
+        store.add_feedback("old", True, user_id="u1")
+        store.add_feedback("new", False, user_id="u1")
+
+        st = store.stats(days=7)
+        assert st["answers_traced"] == 1, "分母只该数窗口内的回答"
+        assert st["feedback_coverage"] <= 1.0, (
+            f"覆盖率 {st['feedback_coverage']} > 1 —— 分子按反馈时间、分母按回答时间")
+        store.close()
+
+
+class TestFinalPromptIndependent:
+    """★ final_prompt_chars 不能和 prompt_chars 同源赋值 —— 那样 0 不能证明任何事。"""
+
+    def test_independently_measured(self, soma):
+        from soma.base import ActivatedMemory, MemoryUnit
+
+        fakes = [ActivatedMemory(
+            memory=MemoryUnit(id="m0", content="内容", user_id="u1"),
+            activation_score=0.5, source="episodic")]
+
+        captured = {}
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                              "答" * 60)[1]
+        try:
+            r = soma.reason("测试问题", user_id="u1", use_llm=True,
+                            _activated=fakes, _foci=[])
+        finally:
+            soma._agent._do_llm_call = orig
+
+        tr = soma._trace_store.get_trace(r["answer_id"])
+        actual = len(captured.get("p", ""))
+        assert tr["final_prompt_chars"] == actual, (
+            "final_prompt_chars 必须来自 LLM 边界的实际捕获，不是调用方自己算的")
+
+
+class TestCloseReleasesTrace:
+    def test_close_releases_connection(self, tmp_path):
+        from soma import SOMA as _SOMA
+
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False)
+        s.remember("x", user_id="u1", auto_capture=False)
+        s.reason("测试", user_id="u1", use_llm=False)
+        s.close()
+
+        import sqlite3
+        with pytest.raises(Exception):
+            s._trace_store._conn.execute("SELECT 1")

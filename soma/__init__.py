@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.52"
+    __version__ = "2.0.53"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -660,17 +660,32 @@ class SOMA:
                 answer_parts.append(f"{r}\n")
             answer_parts.append("")
 
-        # 记忆证据
+        # ★ v2.0.53 修复：记忆证据必须单独构建，不能留在会被截断的段落里。
+        #
+        # 原来记忆证据直接 append 进 answer_parts，而 LLM 合成用的是
+        # `template_answer[:1500]`。长问题（维度多、正文长）时，记忆段落在
+        # 1500 字符之外被整段截掉 —— 但 trace 仍然记了 activated[:5]。
+        # 下游用 1450 字符的长问题实测：completion 里 0 个记忆标记，
+        # trace 却记了 m1..m5，追踪又变成假的。
+        #
+        # 现在把记忆段单独拼，截断只作用于维度分析部分。
+        _analysis_text = "\n".join(answer_parts)
+
+        _memory_block = ""
         if activated:
-            answer_parts.append("## 相关记忆证据\n")
+            _mem_parts = ["", "## 相关记忆证据"]
             for am in activated[:5]:
-                content = getattr(am.memory, 'content', str(am))[:150] if hasattr(am, 'memory') else str(am)[:150]
+                content = (getattr(am.memory, 'content', str(am))[:150]
+                           if hasattr(am, 'memory') else str(am)[:150])
                 score = getattr(am, 'activation_score', 0)
-                answer_parts.append(f"- (关联度 {score:.3f}) {content}\n")
+                _mem_parts.append(f"- (关联度 {score:.3f}) {content}")
+            _memory_block = "\n".join(_mem_parts)
 
         # 综合判断
         confidence = min(0.95, 0.4 + 0.1 * len(reasoning_steps) + 0.05 * len(activated))
-        template_answer = "\n".join(answer_parts)
+        # 模板模式输出完整版（分析 + 记忆）
+        template_answer = _analysis_text + (
+            ("\n" + _memory_block) if _memory_block else "")
 
         # Step 4b: v2.0.2 — 智能 LLM 路由 (auto模式)
         # auto: L1→纯本地, L2→LLM(有key), L3→LLM
@@ -704,7 +719,8 @@ class SOMA:
                 _voice_block = build_voice_block(confidence)
                 synthesis_prompt = (
                     f"基于以下多维度推理分析，生成一个结构化综合回答:\n\n"
-                    f"问题: {problem}\n\n推理:\n{template_answer[:1500]}\n\n"
+                    f"问题: {problem}\n\n推理:\n{_analysis_text[:1500]}"
+                    f"{_memory_block}\n\n"
                     f"要求: 保留核心维度分析，语言更精炼，给出明确建议。"
                     f"{_verify_block}{_voice_block}"
                 )
@@ -767,13 +783,17 @@ class SOMA:
         #   下游验收指出 v2.0.51 在这里也记了 5 个条目，属于凭空捏造。
         #   只有真正调用了模型，才存在「注入了什么」。
         _injected_in_prompt = (activated[:5] if (activated and llm_used) else [])
-        _final_len = len(synthesis_prompt) if llm_used and synthesis_prompt else 0
+        # prompt_chars 是我拼的；final_prompt_chars 是 _call_llm 边界实际收到的。
+        # 两者应当相等 —— 不等就说明中间有人又改了 prompt（送模边界失真）。
+        _prompt_len = len(synthesis_prompt) if (llm_used and synthesis_prompt) else 0
+        _final_len = (getattr(self._agent, "_last_prompt_len", 0)
+                      if llm_used else 0) or _prompt_len
         try:
             self._ensure_trace_store().record(
                 answer_id,
                 user_id=user_id,
                 injected=_injected_in_prompt,
-                prompt_chars=_final_len,
+                prompt_chars=_prompt_len,
                 final_prompt_chars=_final_len,
                 confidence=confidence,
                 framework_mode=("template" if not llm_used
@@ -2594,6 +2614,9 @@ class SOMA:
             self._scene_store.close()
         if self._profile_store is not None:
             self._profile_store.close()
+        # v2.0.53：追踪库也要关 —— 下游验收指出 close 之后 trace 连接仍可 SELECT
+        if self._trace_store is not None:
+            self._trace_store.close()
 
     def __enter__(self) -> "SOMA":
         return self
