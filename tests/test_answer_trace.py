@@ -507,3 +507,127 @@ class TestFeatureSwitches:
         assert "写作时请遵守" not in p, "verify 关了却还有检验指令"
         assert "代价" not in p, "voice 关了却还有代价要求"
         s.close()
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.55：下游指出的两条阻断项（同源：len(llm_result) > 50 门槛）
+# ══════════════════════════════════════════════════════════════
+
+class TestShortAnswerKept:
+    """★ 模型正常答完但很短时，SDK 不能丢弃结果改用模板。
+
+    下游实测：finish_reason=stop、正文 27 字符、195 输入 token，
+    却被回退成长模板，用户拿到的不是模型答案。
+
+    在 2.0.54 上：llm_mode='local'、答案里没有模型原文 → 复红。
+    """
+
+    def test_short_answer_is_kept(self, soma):
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: "好的，已完成。【完成】"
+        try:
+            r = soma.reason("帮我整理今天待办", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["llm_mode"] == "llm_enhanced", (
+            "短回答被丢弃了，回退成了模板")
+        assert "【完成】" in r["answer"], "用户要求的格式标记被丢弃"
+        assert r["fallback_reason"] == "", "没回退却标了 fallback_reason"
+
+    def test_min_length_configurable(self, tmp_path):
+        """阈值可配置，默认 0（非空即采用）。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, llm_min_answer_chars=100)
+        orig = s._agent._do_llm_call
+        s._agent._do_llm_call = lambda p: "很短"
+        try:
+            r = s.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            s._agent._do_llm_call = orig
+
+        assert r["fallback_reason"] == "too_short", (
+            "阈值设为 100 时，5 字回答应标 too_short")
+        s.close()
+
+
+class TestFallbackReason:
+    """★ 空/极短输出不能静默回退，要标出原因。
+
+    在 2.0.54 上：没有 fallback_reason 字段 → 复红。
+    """
+
+    def test_empty_marks_reason(self, soma):
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: ""
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["fallback_reason"] == "empty"
+
+    def test_upstream_error_marks_reason(self, soma):
+        orig = soma._agent._do_llm_call
+
+        def boom(p):
+            raise RuntimeError("上游 502")
+
+        soma._agent._do_llm_call = boom
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["fallback_reason"] == "upstream_error"
+
+    def test_no_tiny_answers(self, soma):
+        """★ 绝不产生长度 < 2 的答案。下游在生产里见过长度=1 的落库记录。"""
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: " "
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert len(r["answer"].strip()) >= 2, (
+            f"产生了长度 {len(r['answer'].strip())} 的回答")
+
+
+class TestDualOffTrace:
+    """★ verify/voice 全关时，追踪不能把「调了模型」记成 template + 0。
+
+    在 2.0.54 上：framework_mode='template'、prompt_chars=0 → 复红。
+    """
+
+    def test_dual_off_records_real_call(self, tmp_path):
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False,
+                  verify_framework=False, voice_layer=False)
+        captured = {}
+        orig = s._agent._do_llm_call
+        s._agent._do_llm_call = lambda p: (captured.update({"p": p}),
+                                           "短答【完成】")[1]
+        try:
+            r = s.reason("整理待办", user_id="u1", use_llm=True)
+        finally:
+            s._agent._do_llm_call = orig
+
+        tr = s._trace_store.get_trace(r["answer_id"])
+        assert tr["framework_mode"] in ("expand", "bare"), (
+            f"双关记成了 {tr['framework_mode']} —— template 只能表示真本地模板")
+        assert tr["prompt_chars"] > 0, "调了模型却记 0 字符"
+        assert tr["prompt_chars"] == len(captured.get("p", "")), (
+            "prompt_chars 与独立捕获的送模长度不一致")
+        s.close()
+
+    def test_true_local_is_template(self, soma):
+        """真的没调模型（use_llm=False）才允许 template + 0。"""
+        _seed(soma)
+        r = soma.reason("团队成本", user_id="u1", use_llm=False)
+        tr = soma._trace_store.get_trace(r["answer_id"])
+        assert tr["framework_mode"] == "template"
+        assert tr["prompt_chars"] == 0
+        assert r["fallback_reason"] == "", "主动本地模式不算回退"

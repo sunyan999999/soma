@@ -78,6 +78,9 @@ class SOMAConfig(BaseModel):
     # v2.0.54: 圣贤表达层开关（不确定分级 + 代价要求 + 反伪精确）。
     # 关掉 = 退回 2.0.50 的表达方式。与 verify_framework 独立，便于分批上线。
     voice_layer: bool = True
+    # v2.0.55: 采用模型结果的最小长度（字符）。默认 0 = 非空即采用。
+    # 原先硬编码 50，导致「回答短但正确」被静默丢弃、回退成长模板。
+    llm_min_answer_chars: int = 0
     activation_early_stop: bool = True
     activation_min_foci: int = 1
     activation_saturation_ratio: float = 2.0

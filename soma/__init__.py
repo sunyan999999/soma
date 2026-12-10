@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.54"
+    __version__ = "2.0.55"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -136,6 +136,9 @@ class SOMA:
         # v2.0.54: 圣贤表达层开关（关掉 = 退回 2.0.50 表达）。
         # 下游可以先只上埋点：verify_framework=False, voice_layer=False
         voice_layer: bool = True,
+        # v2.0.55: 采用模型结果的最小长度（字符）。默认 0 = 非空即采用。
+        # 原先硬编码 50，导致「回答短但正确」被静默丢弃、回退成长模板。
+        llm_min_answer_chars: int = 0,
         activation_early_stop: bool = True,
         # v2.0.16: 注入外部嵌入器（通常来自 get_shared_embedder()），使多个实例
         # 复用同一份 ONNX 会话，不再随实例数各自占用原生内存。
@@ -198,6 +201,7 @@ class SOMA:
             semantic_inject_kinds=semantic_inject_kinds,
             verify_framework=verify_framework,
             voice_layer=voice_layer,
+            llm_min_answer_chars=llm_min_answer_chars,
             activation_early_stop=activation_early_stop,
             orchestration_mode=orchestration_mode,
             orchestration_top_k=orchestration_top_k,
@@ -706,6 +710,8 @@ class SOMA:
 
         synthesis_prompt = ""      # v2.0.51: 供 trace 记录输入长度
         _verify_used = False       # v2.0.51: 这次是否带了检验指令
+        _llm_called = False        # v2.0.55: 是否真的发起过模型调用
+        fallback_reason = ""       # v2.0.55: 回退模板的原因（空 = 没回退）
         if should_use_llm:
             try:
                 # v2.0.51: 检验式框架 —— 把「展开」变成「展开 + 自检」。
@@ -747,18 +753,37 @@ class SOMA:
                 #   · 送模的就是 trace 记录的那份 prompt
                 #   · 顺带把 user_id 传进 LLM 边界（原先内层收到的是空 UID）
                 #   · 省掉一次重复的拆解+激活
+                _llm_called = True
                 llm_result = self._agent._call_llm(synthesis_prompt, user_id=user_id)
-                if llm_result and len(llm_result) > 50:
+
+                # ★ v2.0.55 修复：原来这里要求 `len(llm_result) > 50` 才采用模型结果。
+                #
+                # 下游实测：短提问 → 模型正常结束（finish_reason=stop）、正文 27 字符、
+                # 消耗 195 输入 token，SDK 却把结果丢掉、回退成长模板。
+                # 用户拿到的不是模型答案，而且「以【完成】结尾」这类明确格式要求
+                # 被整个丢弃。生产上还出现过助手回复长度=1 的落库记录。
+                #
+                # 现在改成「非空即采用」，阈值可配置（默认 0）。只有真的空 / 太短 /
+                # 上游报错才回退，并且**明确标出 fallback_reason**，不再静默吞掉。
+                _min_len = max(0, int(getattr(
+                    self._config, "llm_min_answer_chars", 0)))
+                _text = (llm_result or "").strip()
+                if _text and len(_text) >= max(1, _min_len):
                     answer = llm_result[:3000]
                     llm_mode = "llm_enhanced"
                     llm_used = True
                 else:
                     answer = template_answer
+                    fallback_reason = (
+                        "empty" if not _text else "too_short")
             except Exception:
                 answer = template_answer
+                fallback_reason = "upstream_error"
         else:
             answer = template_answer
             llm_used = False
+            # 真正没打算调模型（use_llm=False）—— 这不是回退
+            fallback_reason = ""
 
         if not llm_used:
             answer_parts.append(f"\n> 置信度: {confidence:.0%} | 推理维度: {len(reasoning_steps)} | 证据: {len(activated)} 条")
@@ -789,12 +814,12 @@ class SOMA:
         # ★ v2.0.52：模板模式（use_llm=False）根本没有「入模」这回事 ——
         #   下游验收指出 v2.0.51 在这里也记了 5 个条目，属于凭空捏造。
         #   只有真正调用了模型，才存在「注入了什么」。
-        _injected_in_prompt = (activated[:5] if (activated and llm_used) else [])
+        _injected_in_prompt = (activated[:5] if (activated and _llm_called) else [])
         # prompt_chars 是我拼的；final_prompt_chars 是 _call_llm 边界实际收到的。
         # 两者应当相等 —— 不等就说明中间有人又改了 prompt（送模边界失真）。
-        _prompt_len = len(synthesis_prompt) if (llm_used and synthesis_prompt) else 0
+        _prompt_len = len(synthesis_prompt) if (_llm_called and synthesis_prompt) else 0
         _final_len = (getattr(self._agent, "_last_prompt_len", 0)
-                      if llm_used else 0) or _prompt_len
+                      if _llm_called else 0) or _prompt_len
         try:
             self._ensure_trace_store().record(
                 answer_id,
@@ -803,7 +828,11 @@ class SOMA:
                 prompt_chars=_prompt_len,
                 final_prompt_chars=_final_len,
                 confidence=confidence,
-                framework_mode=("template" if not llm_used
+                # ★ v2.0.55：framework_mode 只描述「框架注入形态」，不能用 template
+                # 表示「双关」。下游指出：verify/voice 全关时虽然记 template，
+                # 但实际调了模型、prompt_chars 却记 0 —— 唯一的量化依据被做废。
+                # 判定改用 _llm_called（是否真的发起过调用），不是 llm_used（是否采用）。
+                framework_mode=("template" if not _llm_called
                                 else "verify" if _verify_used and reasoning_steps
                                 else "expand" if reasoning_steps else "bare"),
             )
@@ -811,9 +840,19 @@ class SOMA:
             # 追踪失败绝不能影响回答本身
             _log.warning("回答追踪写入失败: %s", _e)
 
+        # ★ v2.0.55：绝不产生长度 < 2 的落库内容。
+        # 下游在生产里见过助手回复长度=1 的记录（12-07 22:52、12-09 21:02）。
+        if len((answer or "").strip()) < 2:
+            answer = template_answer or "（未能生成有效回答）"
+            if not fallback_reason:
+                fallback_reason = "empty"
+
         return {
             "answer": answer,
             "answer_id": answer_id,        # v2.0.51: 供 feedback() 使用
+            # v2.0.55：空串 = 没有回退；否则是 empty / too_short / upstream_error
+            "fallback_reason": fallback_reason,
+            "llm_called": _llm_called,
             "foci": [{"law_id": getattr(f, 'law_id', str(f)), "dimension": getattr(f, 'dimension', '')[:120]}
                      for f in foci],
             "memories": len(activated),

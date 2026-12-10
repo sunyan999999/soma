@@ -7,6 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.55] — 2026-12-10
+
+**修下游指出的两条阻断项 —— 它们同源。**
+
+### 根子在同一个门槛
+
+```python
+# 2.0.54 及之前
+if llm_result and len(llm_result) > 50:
+```
+
+一行代码引出两个阻断项：
+
+### 问题①：短回答被丢弃，用户拿到的不是模型答案
+
+下游实测（生产主机、真实 DeepSeek、temperature 0）：
+
+```
+简短提问 → 模型 finish_reason=stop、正文 27 字符、195 输入 token
+→ SDK 回退模板，llm_mode=local
+→ 用户要求的「以【完成】结尾」被整个丢弃
+```
+
+生产上还出现过**助手回复长度 = 1** 的落库记录（12-07 22:52、12-09 21:02）。
+
+修法：
+
+- 判据改为**非空即采用**，阈值可配置 `llm_min_answer_chars`（默认 0）
+- 回退时不再静默，返回体带 `fallback_reason`：`empty` / `too_short` / `upstream_error`
+- 落库前兜底：答案长度 < 2 时改用模板，并标 `empty`
+
+### 问题②：双关时把「调了模型」记成 template + 0 字符
+
+`verify_framework=False, voice_layer=False` 时：
+
+```
+实际发出 195 输入 token 的请求
+但 trace 记：framework_mode='template'、prompt_chars=0
+```
+
+因为 `framework_mode` 的判定用的是 `llm_used`（**是否采用**模型结果），
+而短回答被丢弃时 `llm_used=False`，于是被记成「没调模型的本地模板」。
+
+**后果**：将来算「记忆有没有被用上」「好评率」全读这些字段，记 0 等于把
+唯一的量化依据做废。
+
+修法：
+
+- 判定改用 `_llm_called`（是否**真的发起过**调用），不是 `llm_used`
+- `framework_mode` 只描述框架形态：`template` 仅表示「真本地、没调模型」
+- 调了模型就一定 `prompt_chars > 0` 且等于实际送模长度
+
+### 新增返回字段
+
+```python
+r = soma.reason(...)
+r["fallback_reason"]   # "" | "empty" | "too_short" | "upstream_error"
+r["llm_called"]        # 是否真的发起过模型调用
+```
+
+### 判据（+7 条，可在 2.0.54 上复红）
+
+| 判据 | 在 2.0.54 上 |
+|---|---|
+| 短回答保留模型原文（含格式标记） | `llm_mode` 是 `local` 而非 `llm_enhanced` → 红 |
+| 阈值可配置（设 100 时 5 字标 too_short） | 没有该配置项 → 红 |
+| 空输出标 `empty` | 没有 `fallback_reason` 字段 → 红 |
+| 上游异常标 `upstream_error` | 同上 → 红 |
+| 不产生长度 < 2 的答案 | 同上 → 红 |
+| **双关时 `framework_mode` ∈ {expand, bare} 且 `prompt_chars` > 0** | 记 `template` + 0 → 红 |
+| 真本地模式才是 `template` + 0 | — |
+
+> 两条核心判据要**同时**还原两个 bug 才会复红 —— 因为旧包的状态就是两者并存。
+
+全量 **1595 passed**。
+
+### 对四维基准的影响
+
+基准走的是 `decompose` + `hub.activate`，不经 `reason()` 的合成分支，
+所以这两处改动**不影响** memory / wisdom / evolution / scalability 四项分数。
+
+---
+
 ## [2.0.54] — 2026-12-09
 
 **给下游一个可以分批上线的版本：两个新行为各自可关。**
