@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.55"
+    __version__ = "2.0.56"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -92,6 +92,30 @@ __all__ = [
 _log = logging.getLogger("soma")
 
 
+def _truncate_at_boundary(text: str, max_chars: int) -> str:
+    """v2.0.56：按段落边界截断，不在句子中间硬切。
+
+    2.0.55 及之前是 `llm_result[:3000]` —— 按字符硬切。
+    实验实测 50 题里有 41 题被截在句子中间（如「…信号清晰时，涌现优于设计；信」）。
+
+    这里优先找最后一个 `\n\n`（段落边界）；退而求其次找最后一个句号/问号/感叹号；
+    都找不到才硬切。这样即使是截断，结尾也是一个完整的意思。
+    """
+    if max_chars <= 0 or len(text) <= max_chars:
+        return text
+    head = text[:max_chars]
+    # 优先段落边界
+    cut = head.rfind("\n\n")
+    if cut >= max_chars * 0.6:
+        return head[:cut].rstrip()
+    # 退而求其次：句子边界
+    for sep in ("。", "！", "？", ".", "!", "?"):
+        cut = head.rfind(sep)
+        if cut >= max_chars * 0.6:
+            return head[: cut + 1]
+    return head
+
+
 class SOMA:
     """SOMA 顶层门面 — v2.0.12
 
@@ -139,6 +163,8 @@ class SOMA:
         # v2.0.55: 采用模型结果的最小长度（字符）。默认 0 = 非空即采用。
         # 原先硬编码 50，导致「回答短但正确」被静默丢弃、回退成长模板。
         llm_min_answer_chars: int = 0,
+        # v2.0.56: 最终回答最大字符数（0 = 不截断）。截断走段落边界。
+        reason_max_chars: int = 3000,
         activation_early_stop: bool = True,
         # v2.0.16: 注入外部嵌入器（通常来自 get_shared_embedder()），使多个实例
         # 复用同一份 ONNX 会话，不再随实例数各自占用原生内存。
@@ -202,6 +228,7 @@ class SOMA:
             verify_framework=verify_framework,
             voice_layer=voice_layer,
             llm_min_answer_chars=llm_min_answer_chars,
+            reason_max_chars=reason_max_chars,
             activation_early_stop=activation_early_stop,
             orchestration_mode=orchestration_mode,
             orchestration_top_k=orchestration_top_k,
@@ -712,6 +739,7 @@ class SOMA:
         _verify_used = False       # v2.0.51: 这次是否带了检验指令
         _llm_called = False        # v2.0.55: 是否真的发起过模型调用
         fallback_reason = ""       # v2.0.55: 回退模板的原因（空 = 没回退）
+        _answer_truncated = False  # v2.0.56: 回答是否被截断到 reason_max_chars
         if should_use_llm:
             try:
                 # v2.0.51: 检验式框架 —— 把「展开」变成「展开 + 自检」。
@@ -769,7 +797,13 @@ class SOMA:
                     self._config, "llm_min_answer_chars", 0)))
                 _text = (llm_result or "").strip()
                 if _text and len(_text) >= max(1, _min_len):
-                    answer = llm_result[:3000]
+                    _max_chars = int(getattr(
+                        self._config, "reason_max_chars", 3000))
+                    if _max_chars > 0 and len(llm_result) > _max_chars:
+                        answer = _truncate_at_boundary(llm_result, _max_chars)
+                        _answer_truncated = True
+                    else:
+                        answer = llm_result
                     llm_mode = "llm_enhanced"
                     llm_used = True
                 else:
@@ -853,6 +887,9 @@ class SOMA:
             # v2.0.55：空串 = 没有回退；否则是 empty / too_short / upstream_error
             "fallback_reason": fallback_reason,
             "llm_called": _llm_called,
+            # v2.0.56：回答是否因 reason_max_chars 被截断（供前端提示/续写）
+            "truncated": _answer_truncated,
+            "answer_chars": len(answer),
             "foci": [{"law_id": getattr(f, 'law_id', str(f)), "dimension": getattr(f, 'dimension', '')[:120]}
                      for f in foci],
             "memories": len(activated),

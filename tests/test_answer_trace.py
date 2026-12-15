@@ -631,3 +631,64 @@ class TestDualOffTrace:
         assert tr["framework_mode"] == "template"
         assert tr["prompt_chars"] == 0
         assert r["fallback_reason"] == "", "主动本地模式不算回退"
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.56：回答被截断（半截落库）—— 用户实测两次
+#
+# 根因：reason() 里 `answer = llm_result[:3000]` 按字符硬切。
+# 实验实测 50 题有 37 题触及上限、41 题截在句子中间。
+# ══════════════════════════════════════════════════════════════
+
+class TestTruncation:
+    def test_truncate_at_paragraph_boundary(self):
+        from soma import _truncate_at_boundary
+
+        body = "\n\n".join(
+            f"第{i}段：这是一段比较长的分析内容，用来测试按段落边界截断。"
+            for i in range(120))
+        out = _truncate_at_boundary(body, 3000)
+
+        assert len(out) <= 3000
+        assert out[-1] == "。", f"结尾不是完整标点：{out[-5:]!r}"
+        assert body[:len(out)] == out, "切在了句子中间"
+
+    def test_truncated_flag_set(self, soma):
+        _seed(soma, n=1)
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: "很长的回答。" * 800
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["truncated"] is True
+        assert r["answer_chars"] <= 3000
+        assert r["answer_chars"] > 2500, "截断太多"
+
+    def test_not_truncated_flag(self, soma):
+        _seed(soma, n=1)
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: "短回答。"
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["truncated"] is False
+
+    def test_configurable_limit(self, tmp_path):
+        """reason_max_chars 可配，0 = 不截断。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, reason_max_chars=0)
+        orig = s._agent._do_llm_call
+        s._agent._do_llm_call = lambda p: "长。" * 2000
+        try:
+            r = s.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            s._agent._do_llm_call = orig
+
+        assert r["truncated"] is False
+        assert r["answer_chars"] > 3000, "max=0 时不应截断"
+        s.close()

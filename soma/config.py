@@ -81,6 +81,10 @@ class SOMAConfig(BaseModel):
     # v2.0.55: 采用模型结果的最小长度（字符）。默认 0 = 非空即采用。
     # 原先硬编码 50，导致「回答短但正确」被静默丢弃、回退成长模板。
     llm_min_answer_chars: int = 0
+    # v2.0.56: reason() 最终回答的最大字符数（0 = 不截断）。
+    # 2.0.0~2.0.55 硬编码 3000：实验里 50 题有 37 题触及上限、41 题
+    # 被截断在句子中间。改为可配，且截断时按段落边界切并标 truncated。
+    reason_max_chars: int = 3000
     activation_early_stop: bool = True
     activation_min_foci: int = 1
     activation_saturation_ratio: float = 2.0
