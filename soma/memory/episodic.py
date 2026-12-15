@@ -61,21 +61,40 @@ class EpisodicStore(BaseMemoryStore):
             self._vector_index = NumpyVectorIndex(
                 self._db_path, dim, filter_scan_limit=filter_scan_limit)
             self._vector_index.ensure_table(self._conn)
-            # 维度迁移：清除嵌入模型变更导致的不兼容旧向量
-            stale = self._vector_index.clear_incompatible_vectors(self._conn)
-            if stale > 0:
-                rebuilt = self.rebuild_vectors()
-                if rebuilt > 0:
-                    _log.info("向量维度迁移: 清除 %d 条旧向量, 重建 %d 条", stale, rebuilt)
+
+            # ★ v2.0.58：维度迁移检查改成「每个 dim 只做一次」。
+            #
+            #   下游 cProfile（33k 条库）：clear_incompatible_vectors 被调 4 次
+            #   （主实例 + 3 个专家各建一份 MemoryCore），合计 1.066s ——
+            #   每次都是 SELECT ... fetchall() 把 33k 向量读进内存再逐条检查。
+            #
+            #   现在：
+            #     1) clear_incompatible_vectors 本身改成 SQL length() 筛选（已改）
+            #     2) 再用 soma_meta 记 `${dim}` 的检查标记 —— 同一个 dim 只查一次。
+            #        换嵌入模型 → dim 变了 → key 也变 → 自动重查，安全。
+            _dim_key = f"vector_dim_checked_{dim}"
+            if not self.meta_get(_dim_key):
+                stale = self._vector_index.clear_incompatible_vectors(self._conn)
+                if stale > 0:
+                    rebuilt = self.rebuild_vectors()
+                    if rebuilt > 0:
+                        _log.info("向量维度迁移: 清除 %d 条旧向量, 重建 %d 条",
+                                  stale, rebuilt)
+                self.meta_set(_dim_key, True)
 
             # v0.9.0: 向量健康检查 — 历史记忆可能缺少向量（向量搜索后启用场景）
-            total = self.count()
-            indexed = self._vector_index.count_indexed(self._conn)
-            if total > 10 and indexed < total * 0.5:
-                _log.info("向量健康检查: %d/%d 条记忆缺少向量，开始重建...", total - indexed, total)
-                rebuilt = self.rebuild_vectors()
-                if rebuilt > 0:
-                    _log.info("向量健康检查完成: 已重建 %d 条向量", rebuilt)
+            # v2.0.58：同样每个 dim 只做一次（两次全表 COUNT 也省掉）
+            _health_key = f"vector_health_checked_{dim}"
+            if not self.meta_get(_health_key):
+                total = self.count()
+                indexed = self._vector_index.count_indexed(self._conn)
+                if total > 10 and indexed < total * 0.5:
+                    _log.info("向量健康检查: %d/%d 条记忆缺少向量，开始重建...",
+                              total - indexed, total)
+                    rebuilt = self.rebuild_vectors()
+                    if rebuilt > 0:
+                        _log.info("向量健康检查完成: 已重建 %d 条向量", rebuilt)
+                self.meta_set(_health_key, True)
 
     def _create_table(self):
         # WAL 模式 + 性能 PRAGMA

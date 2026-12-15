@@ -119,8 +119,32 @@ class SOMAOrchestrator:
                 zhongdao_boost_factor=self.config.zhongdao_boost_factor,
                 zhongdao_min_samples=self.config.zhongdao_min_samples,
             )
-            agent = SOMA_Agent(agent_config, agent_id=agent_id, group_id=group_id,
-                               embedder=shared_embedder)
+            # ★ v2.0.58：同库的专家共享默认 agent 的 MemoryCore。
+            #
+            #   下游 cProfile（生产 get_soma 冷启动）：MemoryCore.__init__ 被调
+            #   4 次（主实例 + 3 个专家），合计 2.234s ——
+            #   其中 clear_incompatible_vectors 1.066s / FTS5 0.315s /
+            #   semantic _load_from_db 0.499s。
+            #
+            #   专家和主 agent 的 persist_dir 默认是同一个（继承 config），
+            #   本来就是同一个 episodic.db —— 只是各自建了一份 MemoryCore
+            #   （4 条 SQLite 连接 + 4 次初始化扫描）。
+            #   记忆隔离靠查询时传 agent_id，不靠 MemoryCore 对象本身，
+            #   所以共享不会让专家之间记忆串。
+            #
+            #   只共享「同库」的；spec 里显式指定了不同 persist_dir 的照旧自己建。
+            _shared_memory = None
+            if self.default_agent is not None:
+                _primary_dir = getattr(
+                    getattr(self.default_agent, "config", None),
+                    "episodic_persist_dir", None)
+                if _primary_dir is not None and str(_primary_dir) == str(persist_dir):
+                    _shared_memory = getattr(self.default_agent, "memory", None)
+
+            agent = SOMA_Agent(
+                agent_config, agent_id=agent_id, group_id=group_id,
+                embedder=shared_embedder, memory=_shared_memory,
+            )
             if shared_embedder is None:
                 shared_embedder = agent.embedder
 

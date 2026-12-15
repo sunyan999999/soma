@@ -807,19 +807,40 @@ class NumpyVectorIndex:
         return value
 
     def clear_incompatible_vectors(self, conn) -> int:
-        """清除维度不匹配的旧向量，返回清除数量"""
+        """清除维度不匹配的旧向量，返回清除数量。
+
+        ## v2.0.58：用 SQL 的 length() 直接筛，不再 fetchall 全部向量
+
+        下游 cProfile（生产 33k 条库）：
+            clear_incompatible_vectors 被调 4 次（主实例 + 3 个专家），
+            合计 1.066s —— 每次都是
+              SELECT id, vector ... fetchall()   ← 把 33k × 384 × 4 ≈ 50MB 读进内存
+              + 逐条 np.frombuffer 检查长度
+
+        其实 float32 存进 BLOB 后长度恒为 dim×4 字节 ——
+        一条 `WHERE length(vector) != ?` 的 COUNT 就能判定，不用读内容。
+        绝大多数情况下返回 0，一次查询就结束。
+        """
+        expected_bytes = int(self._vector_dim) * 4
+        row = conn.execute(
+            "SELECT COUNT(*) FROM episodic_memories "
+            "WHERE vector IS NOT NULL AND length(vector) != ?",
+            (expected_bytes,),
+        ).fetchone()
+        if not row or int(row[0]) == 0:
+            return 0          # 快路径：没有不兼容向量，直接返回
+
+        # 真有才逐条删（少见：换嵌入模型时才会触发）
         rows = conn.execute(
-            "SELECT id, vector FROM episodic_memories WHERE vector IS NOT NULL"
+            "SELECT id FROM episodic_memories "
+            "WHERE vector IS NOT NULL AND length(vector) != ?",
+            (expected_bytes,),
         ).fetchall()
         stale = 0
-        for row in rows:
-            vec = np.frombuffer(row[1], dtype=np.float32)
-            if len(vec) != self._vector_dim:
-                conn.execute(
-                    "UPDATE episodic_memories SET vector = NULL WHERE id = ?",
-                    (row[0],),
-                )
-                stale += 1
+        for (mid,) in rows:
+            conn.execute(
+                "UPDATE episodic_memories SET vector = NULL WHERE id = ?", (mid,))
+            stale += 1
         if stale > 0:
             conn.commit()
             self._cached_count = -1

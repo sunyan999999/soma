@@ -212,7 +212,7 @@ class SOMA_Agent:
     }
 
     def __init__(self, config: SOMAConfig, agent_id: str = "", group_id: str = "",
-                 embedder=None):
+                 embedder=None, memory=None):
         self.config = config
         self.agent_id = agent_id
         self.group_id = group_id
@@ -266,7 +266,19 @@ class SOMA_Agent:
         self.engine = WisdomEngine(framework, embedder=self.embedder)
 
         # 记忆核心
-        self.memory = MemoryCore(config, embedder=self.embedder)
+        #
+        # v2.0.58: 支持注入外部 MemoryCore —— multi 模式下 3 个专家各建一份
+        # MemoryCore 会重复打开同一个 episodic.db（下游 cProfile：MemoryCore.__init__
+        # 被调 4 次、合计 2.234s）。共享主实例的 MemoryCore 后只需一份。
+        #
+        # 记忆的隔离靠查询时传 agent_id，不靠 MemoryCore 对象本身 ——
+        # 所以共享不会让专家的记忆串。
+        if memory is not None:
+            self.memory = memory
+            self._owns_memory = False
+        else:
+            self.memory = MemoryCore(config, embedder=self.embedder)
+            self._owns_memory = True
 
         # 自适应参数：根据当前记忆总量调整 top_k / threshold
         if config.adaptive_params:
@@ -1157,7 +1169,8 @@ class SOMA_Agent:
         """关闭所有子组件连接（memory + evolver + zhongdao + 自建 embedder）"""
         if self.zhongdao is not None:
             self.zhongdao.reset()
-        self.memory.close()
+        if getattr(self, "_owns_memory", True) and self.memory is not None:
+            self.memory.close()
         self.evolver.close()
         # v2.0.16: 释放自建的 ONNX 会话；注入/共享实例由所有者负责，
         # 这里不能动 —— 否则多实例共享时会被第一个 close 的实例误释放

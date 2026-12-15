@@ -789,3 +789,99 @@ class TestWarmupCallCount:
         finally:
             s.close()
             release_shared_embedders()
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.58：构造耗时优化（下游 cProfile：clear_incompatible_vectors 4×1.066s）
+# ══════════════════════════════════════════════════════════════
+
+class TestVectorMigrationCheckOnce:
+    """★ 维度迁移检查每个 dim 只做一次（soma_meta 标记）。"""
+
+    def test_second_construction_skips_check(self, tmp_path):
+        from soma.embedder import release_shared_embedders
+        from soma.memory.episodic import EpisodicStore
+
+        class FakeEmb:
+            dimension = 384
+            is_loaded = True
+
+            def warmup(self):
+                return True
+
+        calls = []
+
+        import soma.vector_store as VS
+
+        orig = VS.NumpyVectorIndex.clear_incompatible_vectors
+
+        def spy(self, conn):
+            calls.append(1)
+            return orig(self, conn)
+
+        VS.NumpyVectorIndex.clear_incompatible_vectors = spy
+        try:
+            e1 = EpisodicStore(tmp_path, embedder=FakeEmb(),
+                               use_vector_search=True)
+            e1._conn.close()
+            n1 = len(calls)
+
+            e2 = EpisodicStore(tmp_path, embedder=FakeEmb(),
+                               use_vector_search=True)
+            e2._conn.close()
+            n2 = len(calls) - n1
+        finally:
+            VS.NumpyVectorIndex.clear_incompatible_vectors = orig
+
+        assert n1 == 1, f"第一次构造应检查 1 次，实际 {n1}"
+        assert n2 == 0, f"第二次构造应跳过检查，实际又查了 {n2} 次"
+
+
+class TestMultiMemorySharing:
+    """★ multi 模式的专家共享 MemoryCore（下游 cProfile：被建 4 次、2.234s）。"""
+
+    def test_experts_share_memory(self, tmp_path):
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, orchestration_mode="multi")
+        try:
+            s.register_expert("e0", ["测试"])
+            s.register_expert("e1", ["测试"])
+            s.register_expert("e2", ["测试"])
+            agents = s._orchestrator._agents
+            mem_ids = {id(a.memory) for a in agents.values()}
+            assert len(mem_ids) == 1, (
+                f"专家各自建了 MemoryCore（{len(mem_ids)} 个对象）—— 应该共享")
+        finally:
+            s.close()
+
+    def test_different_dir_not_shared(self, tmp_path):
+        """spec 里显式指定不同 persist_dir 的专家不能共享。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, orchestration_mode="multi")
+        try:
+            s.register_expert("e0", ["测试"])
+            s._orchestrator.create_agents([{
+                "agent_id": "e_other", "expertise": ["测试"],
+                "persist_dir": str(tmp_path / "other")}])
+            agents = s._orchestrator._agents
+            assert id(agents["e0"].memory) != id(agents["e_other"].memory), (
+                "不同持久化目录的专家被错误共享了 MemoryCore")
+        finally:
+            s.close()
+
+    def test_close_does_not_break_shared_memory(self, tmp_path):
+        """专家 close 不能把主实例的共享 memory 关掉。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, orchestration_mode="multi")
+        try:
+            s.register_expert("e0", ["测试"])
+            s.register_expert("e1", ["测试"])
+            agent_e0 = s._orchestrator._agents["e0"]
+            agent_e0.close()          # 专家 close
+            # 主实例的 memory 还能用
+            assert s._agent.memory.episodic.count() >= 0
+        finally:
+            s.close()

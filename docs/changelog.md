@@ -7,6 +7,92 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.58] — 2026-12-15
+
+**构造耗时优化 —— 下游 cProfile 指出两笔最大开销。**
+
+### 下游的 cProfile（生产 33k 条库，get_soma 冷用户 2.1-3.1s）
+
+```
+register_expert ×3 → create_agents            1.913s   ← 最大
+memory/core.py:36 __init__  ×4（主 + 3 专家）   2.234s
+  · clear_incompatible_vectors ×4（每次全表扫） 1.066s
+  · _create_fts5 ×4                            0.315s
+  · semantic _load_from_db ×4                  0.499s
+```
+
+### 修了最大的一笔：专家共享 MemoryCore
+
+**问题**：每个专家建一份 `SOMA_Agent` → 一份 `MemoryCore`。
+4 份 MemoryCore 打开的是**同一个 episodic.db**（persist_dir 默认继承），
+等于 4 条连接 + 4 次全表扫描。
+
+**修法**（`SOMA_Agent.__init__` 加 `memory=None` + `create_agents` 共享）：
+
+```python
+# 同库才共享（spec 里显式指定了不同 persist_dir 的照旧自己建）
+if _primary_dir == persist_dir:
+    _shared_memory = self.default_agent.memory
+agent = SOMA_Agent(..., embedder=shared_embedder, memory=_shared_memory)
+```
+
+- 记忆隔离靠查询时传 `agent_id`，不靠 `MemoryCore` 对象本身 → 共享不串
+- `close()` 加了 `_owns_memory` 判断：专家 close 不会关掉主实例的共享 memory
+- 实测：3 个专家从 ~1.9s（下游）降到 **17ms**（本地无 vector）
+
+### 第二笔：clear_incompatible_vectors 改成 SQL length() + 每个 dim 一次
+
+**原来**：
+
+```python
+rows = conn.execute(
+    "SELECT id, vector FROM episodic_memories WHERE vector IS NOT NULL"
+).fetchall()          # ← 33k 条 × 384 维 × 4 字节 ≈ 50MB 读进内存
+for row in rows:
+    vec = np.frombuffer(row[1], dtype=np.float32)
+    if len(vec) != self._vector_dim: ...
+```
+
+**现在**：
+
+```python
+# float32 存 BLOB 长度恒为 dim×4，一条 SQL 就能判定
+SELECT COUNT(*) ... WHERE vector IS NOT NULL AND length(vector) != ?
+```
+
+本地 33k 条：90ms → 44ms。
+
+**再加 `soma_meta` 标记，每个 dim 只检查一次**：
+
+```python
+_dim_key = f"vector_dim_checked_{dim}"
+if not self.meta_get(_dim_key):
+    stale = clear_incompatible_vectors(conn)
+    ...
+    self.meta_set(_dim_key, True)
+```
+
+换嵌入模型 → dim 变 → key 变 → 自动重查，安全。
+向量健康检查（两次全表 COUNT）也一并做了同样的标记。
+
+### 判据（+4）
+
+| 判据 | 注入后 |
+|---|---|
+| 3 个专家共享同一个 MemoryCore | 不共享 → 红（3 个对象） |
+| 不同 persist_dir 的专家不共享 | — |
+| 专家 close 不会关掉共享 memory | 去掉 `_owns_memory` 判断 → 红（closed database） |
+| 第二次构造跳过维度迁移检查 | 去掉 flag → 红（又查了 1 次） |
+
+全量 **1609 passed**。
+
+### 没做的（下游问的第三项）
+
+**lazy 构造**（构造只开连接，索引/语义库首次用时再加载）——
+这是更大的改动，需要单独设计。这一版先把两笔最大的开销打掉。
+
+---
+
 ## [2.0.57] — 2026-12-15
 
 **`soma_chat_disabled` 46% 的根因链条查清了 —— 其中一处是 SDK 的 bug。**
