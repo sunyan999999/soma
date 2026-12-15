@@ -7,6 +7,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.57] — 2026-12-15
+
+**`soma_chat_disabled` 46% 的根因链条查清了 —— 其中一处是 SDK 的 bug。**
+
+### 根因链
+
+下游生产实测：
+
+```
+get_soma(冷用户) 3081ms   ← 撞 SOMA_INSTANCE_TIMEOUT=1.5s → 判未就绪 → 跳过 SOMA
+  ├─ 共享 embedder 获取      322ms
+  └─ SOMA(...) warmup_on_init=True 路径  3081ms
+```
+
+**不是 SDK 构造慢**（实测 62ms），是：
+
+1. 下游 `get_soma` 构造时传了 `warmup_on_init=True`
+2. 而 `warmup_on_init=True` 的路径里**有 SDK 的一个 bug**：
+
+```python
+# 2.0.56 及之前
+threading.Thread(target=_warmup, daemon=True).start()   # 后台线程调一次
+if config.warmup_on_init:
+    _warmup()                                            # 同步又调一次 → 重复
+```
+
+**两路并发进 `_ensure_model()`** —— 重复加载。
+
+### 修了什么
+
+**1. 去掉重复 warmup**
+
+```python
+if config.warmup_on_init:
+    _warmup()          # 同步一次就够，不要再起线程
+else:
+    threading.Thread(target=_warmup, daemon=True).start()
+```
+
+**2. 新增显式预热接口 `soma.warmup()`**（下游要的「轻量构造 + 后台预热」两段式）
+
+```python
+s = SOMA(..., warmup_on_init=False)          # 62ms
+threading.Thread(target=s.warmup, daemon=True).start()   # 重活放后台
+```
+
+**3. 返回体加 `retryable`**（下游要的）
+
+```python
+r["fallback_reason"]  # "" | "empty" | "too_short" | "upstream_error"
+r["retryable"]        # True 仅当 upstream_error（重试有意义）
+```
+
+### 判据（+6）
+
+| 判据 | 注入后 |
+|---|---|
+| `warmup_on_init=True` 只调一次 warmup | 恢复双重调用 → 红（len([1,1])==2） |
+| `soma.warmup()` 存在且可用 | — |
+| 无 embedder 时 `warmup()` 返回 False | — |
+| upstream_error → `retryable=True` | — |
+| empty / 正常 → `retryable=False` | — |
+
+全量 **1605 passed**。
+
+### 关于下游问的「warmup_on_init 具体做了什么」
+
+它只调 `embedder.warmup()`：`_ensure_model()`（加载 ONNX）→ `encode("warmup")`（首次推理）。
+重的是 ONNX 模型加载 + 第一次 encode。
+
+---
+
 ## [2.0.56] — 2026-12-15
 
 **回答被截断（半截落库）—— 用户实测两次。**

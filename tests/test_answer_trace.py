@@ -692,3 +692,100 @@ class TestTruncation:
         assert r["truncated"] is False
         assert r["answer_chars"] > 3000, "max=0 时不应截断"
         s.close()
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.57：DSH 的两个请求
+#   1) warmup_on_init=True 会重复 warmup（线程 + 同步各一次）
+#   2) 加显式 warmup() 两段接口 + retryable 标记
+# ══════════════════════════════════════════════════════════════
+
+class TestWarmupTwoPhase:
+    def test_warmup_method_exists_and_works(self, soma):
+        """★ 显式预热接口：构造快 + 预热可放后台。"""
+        class FakeEmb:
+            is_loaded = False
+
+            def warmup(self):
+                self.is_loaded = True
+                return True
+
+        orig = soma._agent.embedder
+        soma._agent.embedder = FakeEmb()
+        try:
+            assert soma.warmup() is True
+            assert soma._agent.embedder.is_loaded is True
+        finally:
+            soma._agent.embedder = orig
+
+    def test_warmup_no_embedder(self, soma):
+        """无 embedder 时返回 False，不抛异常。"""
+        assert soma.warmup() is False
+
+
+class TestRetryable:
+    def test_upstream_error_retryable(self, soma):
+        """★ 上游错误可重试。"""
+        orig = soma._agent._do_llm_call
+
+        def boom(p):
+            raise RuntimeError("502")
+
+        soma._agent._do_llm_call = boom
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["fallback_reason"] == "upstream_error"
+        assert r["retryable"] is True
+
+    def test_empty_not_retryable(self, soma):
+        """空输出不是上游错误——重试也没用。"""
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: ""
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["fallback_reason"] == "empty"
+        assert r["retryable"] is False
+
+    def test_success_not_retryable(self, soma):
+        orig = soma._agent._do_llm_call
+        soma._agent._do_llm_call = lambda p: "正常回答。"
+        try:
+            r = soma.reason("测试", user_id="u1", use_llm=True)
+        finally:
+            soma._agent._do_llm_call = orig
+
+        assert r["fallback_reason"] == ""
+        assert r["retryable"] is False
+
+
+class TestWarmupCallCount:
+    """★ warmup_on_init=True 时只能调一次 warmup（旧版线程+同步各一次）。"""
+
+    def test_warmup_called_once(self, tmp_path, monkeypatch):
+        from soma.embedder import SOMAEmbedder, release_shared_embedders
+
+        calls = []
+
+        def fake_warmup(self):
+            calls.append(1)
+            return True
+
+        monkeypatch.setattr(SOMAEmbedder, "warmup", fake_warmup)
+        monkeypatch.setattr(SOMAEmbedder, "is_loaded", property(lambda self: False))
+        release_shared_embedders()
+
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=True, warmup_on_init=True)
+        try:
+            assert len(calls) == 1, (
+                f"warmup 被调了 {len(calls)} 次 —— 旧版会线程+同步各一次")
+        finally:
+            s.close()
+            release_shared_embedders()

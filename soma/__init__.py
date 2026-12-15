@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.56"
+    __version__ = "2.0.57"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -890,6 +890,8 @@ class SOMA:
             # v2.0.56：回答是否因 reason_max_chars 被截断（供前端提示/续写）
             "truncated": _answer_truncated,
             "answer_chars": len(answer),
+            # v2.0.57：上游错误（可重试）vs 其他回退（重试也没用）
+            "retryable": fallback_reason == "upstream_error",
             "foci": [{"law_id": getattr(f, 'law_id', str(f)), "dimension": getattr(f, 'dimension', '')[:120]}
                      for f in foci],
             "memories": len(activated),
@@ -2248,6 +2250,36 @@ class SOMA:
         """
         store = self._ensure_trace_store()
         return store.stats(user_id=user_id, days=days)
+
+    def warmup(self) -> bool:
+        """显式预热嵌入器（v2.0.57）—— 轻量构造 + 后台预热的第二段。
+
+        ## 为什么需要它
+
+        下游生产实测：
+            SOMA(...) 构造            62ms
+            warmup_on_init=True 路径  3081ms  ← 撞他们 1.5s 的实例就绪超时
+
+        也就是「构造」很快，重的是「加载 ONNX 模型 + 第一次 encode」。
+
+        所以给了第二段：构造用 `warmup_on_init=False`（默认），需要预热时
+        自己调这个，可以放到后台线程里：
+
+            s = SOMA(..., warmup_on_init=False)
+            threading.Thread(target=s.warmup, daemon=True).start()
+
+        返回 True 表示嵌入器已就绪。
+        """
+        emb = getattr(self._agent, "embedder", None)
+        if emb is None:
+            return False
+        w = getattr(emb, "warmup", None)
+        if callable(w):
+            try:
+                w()
+            except Exception:
+                pass
+        return bool(getattr(emb, "is_loaded", False))
 
     def _ensure_trace_store(self):
         """懒初始化回答追踪存储（v2.0.51）。

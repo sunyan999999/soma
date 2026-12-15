@@ -250,13 +250,16 @@ class SOMA_Agent:
             # v2.0.19: 这里原本有一句函数内的 import threading —— 它会把 threading
             # 变成整个 __init__ 的局部名，令其后构造 threading.local() 的那行在
             # 赋值之前就 UnboundLocalError。模块顶部已导入，删掉局部导入。
-            threading.Thread(
-                target=_warmup, daemon=True, name="soma-embedder-warmup",
-            ).start()
-            # v2.0.8: warmup_on_init=True 时同步加载完成再返回，
-            # 避免首个请求热路径触发模型加载卡 30-100s
+            # v2.0.57: 原来这里先起后台线程、再在 warmup_on_init=True 时
+            # 同步调一次 —— 两路并发进 _ensure_model()。下游生产实测
+            # get_soma(冷用户) 3081ms（撞 1.5s 超时线），部分就是这重复一下。
+            # 改成二选一：
             if config.warmup_on_init:
-                _warmup()
+                _warmup()          # 同步一次就够，不要再起线程
+            else:
+                threading.Thread(
+                    target=_warmup, daemon=True, name="soma-embedder-warmup",
+                ).start()
 
         # 加载思维框架
         framework = config.framework or load_config(config.framework_path)
