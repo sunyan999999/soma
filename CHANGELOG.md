@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.59] — 2026-12-16
+
+**`adaptive_params` 透传（一个小 API 缺口）+ 长期记忆的增量价值实验。**
+
+### 新参数：`SOMA(adaptive_params=True)`
+
+写「记忆消融实验」时发现的缺口：
+
+```python
+def adaptive_top_k(data_count):
+    if data_count < 500:  return 3   # ← 小库一律 3
+```
+
+`SOMA(top_k=10)` 传了没用——`adaptive_params` 会在 <500 条库时覆盖成 3。
+而 SOMA 构造**没有暴露 `adaptive_params` 参数**，用户没法关掉。
+
+现在可以：
+
+```python
+SOMA(top_k=10, adaptive_params=False)   # hub.top_k == 10
+```
+
+> 顺带一个印证：DSH 生产数据「每次激活平均 2.95 条」——同一个机制。
+
+### 实验：长期记忆的增量价值
+
+`experiments/memory-ablation/` —— 20 轮对话 × 4 组 × 3 轮采样。
+
+| 组 | 引用前文关键信息（均值 / 7 条） |
+|---|---:|
+| A 完整 SOMA | **2.33** |
+| B 只有框架 | **0.00** |
+| C 只有记忆 | **2.67** |
+| D 裸模型 | **0.00** |
+
+**这是第一次直接用实验测到「记忆有用」**：有记忆 2.33-2.67 条个人化引用，
+无记忆 0.00。
+
+**但框架（verify/voice）对「引用个人历史」没有额外贡献**（A ≈ C）。
+
+实验过程中的三个发现（详见报告）：
+1. adaptive_top_k 把 top_k 压到 3（已加透传）
+2. 第 20 轮问题自己被写进了记忆 → 自我匹配，白占 top_k 位置
+3. 关键词评测做了三轮收紧才干净（泛词「稳定」「医院」「风险偏好」「期权」
+   在无记忆组的答案里也会出现）
+
+判据 +2（`adaptive_params=False` 保持 top_k / 默认行为是 3）。
+全量 **1611 passed**。
+
+---
+
 ## [2.0.58] — 2026-12-15
 
 **构造耗时优化 —— 下游 cProfile 指出两笔最大开销。**

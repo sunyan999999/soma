@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.58"
+    __version__ = "2.0.59"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -165,6 +165,10 @@ class SOMA:
         llm_min_answer_chars: int = 0,
         # v2.0.56: 最终回答最大字符数（0 = 不截断）。截断走段落边界。
         reason_max_chars: int = 3000,
+        # v2.0.59: 自适应参数开关（默认 True）。
+        # 自适应会把 <500 条库的 top_k 压到 3（adaptive_top_k），
+        # 小库场景想固定 top_k 时需要能关掉它。
+        adaptive_params: bool = True,
         activation_early_stop: bool = True,
         # v2.0.16: 注入外部嵌入器（通常来自 get_shared_embedder()），使多个实例
         # 复用同一份 ONNX 会话，不再随实例数各自占用原生内存。
@@ -229,6 +233,7 @@ class SOMA:
             voice_layer=voice_layer,
             llm_min_answer_chars=llm_min_answer_chars,
             reason_max_chars=reason_max_chars,
+            adaptive_params=adaptive_params,
             activation_early_stop=activation_early_stop,
             orchestration_mode=orchestration_mode,
             orchestration_top_k=orchestration_top_k,

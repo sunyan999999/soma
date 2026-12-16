@@ -885,3 +885,32 @@ class TestMultiMemorySharing:
             assert s._agent.memory.episodic.count() >= 0
         finally:
             s.close()
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.59：adaptive_params 透传（记忆消融实验里发现的 API 缺口）
+#
+# adaptive_top_k 对 <500 条库一律返回 3 —— 小库场景想固定 top_k 时
+# 用户没法关掉它（SOMA 构造没有 adaptive_params 参数）。
+# ══════════════════════════════════════════════════════════════
+
+class TestAdaptiveParamsSwitch:
+    def test_adaptive_off_keeps_top_k(self, tmp_path):
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, top_k=10, adaptive_params=False)
+        try:
+            assert s._agent.hub.top_k == 10, (
+                f"adaptive_params=False 时 top_k 应保持 10，实际 {s._agent.hub.top_k}")
+        finally:
+            s.close()
+
+    def test_adaptive_on_small_lib_is_3(self, tmp_path):
+        """小库（<500 条）自适应会压到 3 —— 这是默认行为，记录在案。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False, top_k=10)
+        try:
+            assert s._agent.hub.top_k == 3
+        finally:
+            s.close()
