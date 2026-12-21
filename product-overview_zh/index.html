@@ -1,0 +1,2774 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="SOMA is a cognitive memory framework for AI agents. 7 thinking laws decompose problems, bidirectional activation retrieves memories, and weights self-evolve over time. pip install soma-wisdom. 智慧超越记忆。">
+      
+      
+        <meta name="author" content="SOMA Project Team">
+      
+      
+        <link rel="canonical" href="https://sunyan999999.github.io/soma/product-overview_zh/">
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../quickstart/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>产品说明（给普通用户） - SOMA — Somatic Wisdom Architecture</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#soma" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="SOMA — Somatic Wisdom Architecture" class="md-header__button md-logo" aria-label="SOMA — Somatic Wisdom Architecture" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SOMA — Somatic Wisdom Architecture
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              产品说明（给普通用户）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="amber"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="amber"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/sunyan999999/soma" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SOMA — Somatic Wisdom Architecture" class="md-nav__button md-logo" aria-label="SOMA — Somatic Wisdom Architecture" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SOMA — Somatic Wisdom Architecture
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/sunyan999999/soma" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    产品说明（给普通用户）
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    产品说明（给普通用户）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一、先说它解决什么问题
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        二、聪明、记忆、智慧、经验 —— 四样东西叠在一起
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#soma_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        三、七条思维规律 —— SOMA 的骨架
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="三、七条思维规律 —— SOMA 的骨架">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 第一性原理
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 系统思维
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 矛盾分析
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 二八法则
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 逆向思考
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 类比推理
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 演进视角
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这七条怎么配合工作
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        四、圣人的智慧，怎么变成了它的行为
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="四、圣人的智慧，怎么变成了它的行为">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        最实在的三条
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        五、零熵智库：七年书院，几千万字
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="五、零熵智库：七年书院，几千万字">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        它是什么
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soma_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        它怎么和 SOMA 配合
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        用户实际在用它做什么
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一句话概括它的不同
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        六、三种使用方式对比
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="六、三种使用方式对比">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        场景一：直接和大模型聊
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soma_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        场景二：大模型 + SOMA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soma_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        场景三：大模型 + SOMA + 零熵智库
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        七、能力是怎么一步步长出来的
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="七、能力是怎么一步步长出来的">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#01-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第一阶段：先学会记事（0.1 ~ 0.4）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#05" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第二阶段：从记事本变成会思考（0.5）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第三阶段：学会归纳和遗忘（0.7）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#09-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第四阶段：能叫上几个专家一起想（0.9 ~ 1.1）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第五阶段：会自己调整（2.0）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2042" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第六阶段：学会「知止」（2.0.42）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第七阶段：「知之为知之」（2.0.51 起）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2051-2055" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第八阶段：让人能看见它在做什么（2.0.51 ~ 2.0.55）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        八、它擅长什么，不擅长什么
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="八、它擅长什么，不擅长什么">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        擅长
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        不擅长
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一个必须说清楚的事实
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        九、这些说法有多少证据
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="九、这些说法有多少证据">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#50" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        实验一：四个版本对比（50 道分析题）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#20_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        实验二：改了框架之后（20 题）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        实验三：生产环境真实使用（1 年）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ⚠️ 关于场景三的诚实说明
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        十、适合谁用
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="十、适合谁用">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        适合
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        不适合
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        十一、一句话总结
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        附录：想深入了解
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    快速开始
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../philosophy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心理念
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    架构手册
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/customization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    自定义指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/memory-recency_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    记忆时效
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/layered-memory_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    分层记忆运维
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/namespace-convention_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    语义命名空间约定
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/activation-determinism_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    激活确定性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/operations_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    运维与自检
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../milestone-2042-2050_zh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2.0.42→2.0.50 里程碑
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    对比分析
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    对比分析
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../articles/soma-vs-mem0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOMA vs Mem0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../articles/soma-vs-letta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOMA vs Letta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../articles/why-we-built-soma/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why We Built SOMA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../case-studies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    案例研究
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    常见问题
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    贡献指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    变更日志
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一、先说它解决什么问题
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        二、聪明、记忆、智慧、经验 —— 四样东西叠在一起
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#soma_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        三、七条思维规律 —— SOMA 的骨架
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="三、七条思维规律 —— SOMA 的骨架">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 第一性原理
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 系统思维
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 矛盾分析
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 二八法则
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 逆向思考
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 类比推理
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 演进视角
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这七条怎么配合工作
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        四、圣人的智慧，怎么变成了它的行为
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="四、圣人的智慧，怎么变成了它的行为">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        最实在的三条
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        五、零熵智库：七年书院，几千万字
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="五、零熵智库：七年书院，几千万字">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        它是什么
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soma_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        它怎么和 SOMA 配合
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        用户实际在用它做什么
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一句话概括它的不同
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        六、三种使用方式对比
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="六、三种使用方式对比">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        场景一：直接和大模型聊
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soma_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        场景二：大模型 + SOMA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soma_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        场景三：大模型 + SOMA + 零熵智库
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        七、能力是怎么一步步长出来的
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="七、能力是怎么一步步长出来的">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#01-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第一阶段：先学会记事（0.1 ~ 0.4）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#05" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第二阶段：从记事本变成会思考（0.5）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第三阶段：学会归纳和遗忘（0.7）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#09-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第四阶段：能叫上几个专家一起想（0.9 ~ 1.1）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第五阶段：会自己调整（2.0）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2042" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第六阶段：学会「知止」（2.0.42）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第七阶段：「知之为知之」（2.0.51 起）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2051-2055" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        第八阶段：让人能看见它在做什么（2.0.51 ~ 2.0.55）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        八、它擅长什么，不擅长什么
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="八、它擅长什么，不擅长什么">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        擅长
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        不擅长
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一个必须说清楚的事实
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        九、这些说法有多少证据
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="九、这些说法有多少证据">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#50" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        实验一：四个版本对比（50 道分析题）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#20_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        实验二：改了框架之后（20 题）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        实验三：生产环境真实使用（1 年）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ⚠️ 关于场景三的诚实说明
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        十、适合谁用
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="十、适合谁用">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        适合
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        不适合
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        十一、一句话总结
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        附录：想深入了解
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="soma">SOMA 产品说明（给普通用户）<a class="headerlink" href="#soma" title="Permanent link">&para;</a></h1>
+<p><em>让 AI 记得你、有章法、懂分寸 —— 背后还站着一座七年的书院</em></p>
+<hr />
+<h2 id="_1">一、先说它解决什么问题<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<p>现在的大模型很聪明，但有两个改不掉的毛病。</p>
+<p><strong>毛病一：它记不住你。</strong></p>
+<p>每次开新对话，它都像第一次见你。不记得你上次说过什么，不知道你什么性格、做什么工作、踩过什么坑。你说过三遍的事，它还是不知道。</p>
+<p><strong>毛病二：它太想给你一个完美答案。</strong></p>
+<p>不知道的事，编一个听起来合理的；没把握的判断，用很肯定的语气说出来；你问有什么风险，它给你一堆"需要注意"的空话。</p>
+<p><strong>SOMA 就是为了解决这两件事。</strong></p>
+<hr />
+<h2 id="_2">二、聪明、记忆、智慧、经验 —— 四样东西叠在一起<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p>这是理解 SOMA 最关键的一张图：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>        世界顶级的思维定律
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>                +
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>        大模型的聪明和算力
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                +
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>            圣人的智慧
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>                +
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>            命学天赋报告
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>                +
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        你自己的经历和记忆
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>                ↓
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>        服务于你的具体生命问题
+</code></pre></div>
+<p>拆开说，是三层：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>提供什么</th>
+<th>像什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>大模型</strong></td>
+<td>聪明、知识、算力</td>
+<td>一个绝顶聪明、但刚认识你的顾问</td>
+</tr>
+<tr>
+<td><strong>SOMA</strong></td>
+<td>记得你 + 七条思维规律 + 圣贤的分寸感</td>
+<td>给他一个记事本和一套思考方法</td>
+</tr>
+<tr>
+<td><strong>零熵智库</strong></td>
+<td>七年积累的传统文化解析</td>
+<td>让他住进一座藏书几千万字的书院</td>
+</tr>
+</tbody>
+</table>
+<p><strong>单靠大模型</strong>：聪明但失忆，答得漂亮但泛泛。</p>
+<p><strong>加上 SOMA</strong>：他记得你，回答前会按七条规律理一遍，而且知道自己什么时候该闭嘴。</p>
+<p><strong>再加上智库</strong>：他背后有一座七年的书院，讲传统文化能引经据典，讲现实问题能落到你们这行的实际。</p>
+<hr />
+<h2 id="soma_1">三、七条思维规律 —— SOMA 的骨架<a class="headerlink" href="#soma_1" title="Permanent link">&para;</a></h2>
+<p>这不是我们编的。这是人类几千年反复验证过的七种想问题的方式。</p>
+<p>SOMA 把它们变成了一套<strong>固定的拆解流程</strong>：你问一个问题，它就从这七个角度各看一遍，
+再把最有价值的角度挑出来给你。</p>
+<h3 id="1">1. 第一性原理<a class="headerlink" href="#1" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>回归事物最基本的要素，从底层逻辑推导，不被既有经验束缚</p>
+</blockquote>
+<p><strong>大白话</strong>：别管别人怎么做，先问"这件事最根本的约束是什么"。</p>
+<p><strong>用起来是这样的</strong>：你问"怎么降低客服成本"，它不会直接说"上 AI 客服"，
+而是先问"用户为什么会来找客服"——可能一半的问题本就不该存在。</p>
+<h3 id="2">2. 系统思维<a class="headerlink" href="#2" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>将事物视为相互关联的整体，识别要素、连接和目的，寻找杠杆点</p>
+</blockquote>
+<p><strong>大白话</strong>：别只盯着一个零件，看清楚它们怎么互相影响。</p>
+<p><strong>用起来是这样的</strong>：你问"为什么团队效率低"，它会看：
+考核制度怎么影响协作、协作方式怎么影响信息流、信息流怎么又反过来影响考核。</p>
+<h3 id="3">3. 矛盾分析<a class="headerlink" href="#3" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>识别事物的对立统一关系，找出主要矛盾和矛盾的主要方面</p>
+</blockquote>
+<p><strong>大白话</strong>：所有困境背后都有一个最关键的冲突，找到它，别在次要的地方使劲。</p>
+<p><strong>用起来是这样的</strong>：你问"要不要转型"，它会帮你找：
+真正的矛盾是"转型风险"还是"不转型的慢性死"？哪个才是主要的？</p>
+<h3 id="4">4. 二八法则<a class="headerlink" href="#4" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>20% 的原因导致 80% 的结果，聚焦关键少数而非平均用力</p>
+</blockquote>
+<p><strong>大白话</strong>：平均用力是最累也最没用的做法。</p>
+<p><strong>用起来是这样的</strong>：你列了十条改进措施，它会问：
+哪两条真正带动了结果？剩下八条是不是在自我安慰？</p>
+<h3 id="5">5. 逆向思考<a class="headerlink" href="#5" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>从相反方向思考问题，考虑如何失败而非如何成功，避开盲区</p>
+</blockquote>
+<p><strong>大白话</strong>：与其想"怎么成功"，不如先想"怎么会失败"。</p>
+<blockquote>
+<p>这个思路来自一个古老的智慧："反者道之动"（《道德经》四十章）。</p>
+</blockquote>
+<p><strong>用起来是这样的</strong>：你问"怎么把这个产品做成"，它会反过来问：
+如果一年后它死了，最可能死于什么？——那些才是真正要先解决的。</p>
+<h3 id="6">6. 类比推理<a class="headerlink" href="#6" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>将不同领域的知识结构映射到当前问题，寻找同构性</p>
+</blockquote>
+<p><strong>大白话</strong>：别的行业早就解决过类似的问题，把结构搬过来。</p>
+<p><strong>用起来是这样的</strong>：你问"怎么管好一个大团队"，它可能从免疫系统的
+"分布式防御"、从围棋的"弃子争先"、从音乐的"对位法"里找结构。</p>
+<p>⚠️ <strong>这条也是最容易出错的</strong>。所以现在 SOMA 会强制问一句：
+<strong>"这个类比在哪里不成立？"</strong> —— 不让它一路硬套下去。</p>
+<h3 id="7">7. 演进视角<a class="headerlink" href="#7" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>从时间维度观察事物的演化规律，理解当下阶段所处的位置</p>
+</blockquote>
+<p><strong>大白话</strong>：现在发生的事，是哪个阶段的必然？不是所有问题都要现在解决。</p>
+<p><strong>用起来是这样的</strong>：你焦虑"增长停了"，它会看：
+这是成长到天花板了，还是换挡期的正常停顿？两种情况的应对完全不同。</p>
+<hr />
+<h3 id="_3">这七条怎么配合工作<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
+<p>不是每次都把七条全用上。SOMA 会先判断：</p>
+<ul>
+<li>你这个问题主要该用哪几条？</li>
+<li>哪几条最相关、最能撬动？</li>
+</ul>
+<p>然后<strong>挑最相关的三到四条</strong>深入分析，其余略过。</p>
+<blockquote>
+<p>这也是《道德经》说的"知止"——
+找到足够多的相关角度就停，不要为了显得全面而硬凑。</p>
+</blockquote>
+<hr />
+<h2 id="_4">四、圣人的智慧，怎么变成了它的行为<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<p>这是我们最近几个版本做的事：<strong>把中国圣贤的智慧，变成了 AI 的具体行为准则</strong>。</p>
+<p>不是引几句原文装点门面，是<strong>改它实际怎么说话、怎么判断</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>圣人</th>
+<th>原话</th>
+<th>变成了 AI 的什么行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>孔子</strong></td>
+<td>知之为知之，不知为不知，是知也</td>
+<td>明确区分"我知道的 / 我推测的 / 我不知道的"，不混着说</td>
+</tr>
+<tr>
+<td><strong>老子</strong></td>
+<td>知者不言，言者不知</td>
+<td>把握大时<strong>不啰嗦</strong>；拿不准时<strong>少说</strong>，不铺满七个维度</td>
+</tr>
+<tr>
+<td><strong>老子</strong></td>
+<td>知足不辱，知止不殆，可以长久</td>
+<td>找够信息就停，不无限翻旧账</td>
+</tr>
+<tr>
+<td><strong>庄子</strong></td>
+<td>吾生也有涯，而知也无涯</td>
+<td>承认知识边界，不装作什么都知道</td>
+</tr>
+<tr>
+<td><strong>孟子</strong></td>
+<td>尽信书不如无书</td>
+<td>敢温和地质疑你给的前提</td>
+</tr>
+<tr>
+<td><strong>王阳明</strong></td>
+<td>知行合一</td>
+<td>建议必须能落地，纯讲道理不算</td>
+</tr>
+<tr>
+<td><strong>孙子</strong></td>
+<td>知己知彼，百战不殆</td>
+<td>先说清约束和代价，再给方案</td>
+</tr>
+<tr>
+<td><strong>曾国藩</strong></td>
+<td>结硬寨，打呆仗</td>
+<td>不给奇招，给能持续的笨办法</td>
+</tr>
+<tr>
+<td><strong>《易经》</strong></td>
+<td>一阴一阳之谓道</td>
+<td>任何建议都必须说明<strong>它的代价</strong>——有利必有弊</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_5">最实在的三条<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<p><strong>① 知道就说知道，不知道就说不知道</strong></p>
+<p>它会这么回答你：</p>
+<blockquote>
+<p>"关于这点我有依据——你三个月前说过……"
+"关于这点我<strong>拿不准</strong>，以下是推测。"
+"这一点我给不出可靠答案，建议你去查 X。"</p>
+</blockquote>
+<p><strong>② 给建议必须说代价</strong></p>
+<blockquote>
+<p>建议：缩短决策链，让一线能直接拍板
+<strong>代价</strong>：一致性会下降，同类问题可能出现不同处理
+<strong>平衡</strong>：需要一套"什么情况必须上报"的清单</p>
+</blockquote>
+<p><strong>③ 没有来源的数字不写</strong></p>
+<p>它不再说"影响约 40% 的用户"这种听着专业其实编的话，
+而是说"影响相当一部分用户，具体比例需要看数据"。</p>
+<hr />
+<h2 id="_6">五、零熵智库：七年书院，几千万字<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
+<p>这是 SOMA 和普通 AI 最本质的差别。</p>
+<h3 id="_7">它是什么<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
+<p><strong>零熵书院用七年时间，把中国传统文化的精髓系统性地解析了一遍。</strong>
+几千万字的内容，构成了一个可以随时调用的知识库。</p>
+<p>不是原文堆砌，是<strong>逐条解析过的</strong>——每一段经典，都拆解成了：
+这段话在说什么、为什么成立、在什么情况下不成立、今天怎么用。</p>
+<h3 id="soma_2">它怎么和 SOMA 配合<a class="headerlink" href="#soma_2" title="Permanent link">&para;</a></h3>
+<p>传统智慧 + 个人情况，四个东西一起用：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>传统文化智慧  →  道理是通的，但具体到你这儿怎么办？
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>+ 个人命学天赋  →  你的先天特质是什么，适合哪条路
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>+ 个人记忆      →  你过去经历过什么、吃过什么亏
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>+ 个人知识库    →  你自己的资料、笔记、行业积累
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    ↓
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>落到你身上的具体答案
+</code></pre></div>
+<p><strong>打个具体的比方</strong>：</p>
+<p>你问"我该不该换工作"。</p>
+<ul>
+<li><strong>只有大模型</strong>：给你一套职业选择框架，谁都能用，但谁都不贴</li>
+<li><strong>+ SOMA</strong>：记得你之前提过三次想换工作，记得你上次为什么没换成</li>
+<li><strong>+ 智库</strong>：还有你这行的实际行情、你的命学特质适合什么方向、
+  传统文化里关于"进退取舍"的智慧怎么说</li>
+</ul>
+<h3 id="_8">用户实际在用它做什么<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h3>
+<p>这不是理论。真实用户已经在用零熵智库做这些事：</p>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>具体场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>解惑</strong></td>
+<td>人生困惑、关系难题、选择取舍</td>
+</tr>
+<tr>
+<td><strong>提升思维维度</strong></td>
+<td>把一个问题看到更深、更多层</td>
+</tr>
+<tr>
+<td><strong>提升解决实际问题的能力</strong></td>
+<td>工作上的具体难题、执行方案</td>
+</tr>
+<tr>
+<td><strong>解脱心，走出精神困境</strong></td>
+<td>心结、执念、长期的情绪困扰</td>
+</tr>
+<tr>
+<td><strong>稳定情绪状态</strong></td>
+<td>焦虑、失眠、反复内耗</td>
+</tr>
+<tr>
+<td><strong>学习专业能力</strong></td>
+<td>系统学习传统文化、相关专业知识</td>
+</tr>
+<tr>
+<td><strong>内容创作</strong></td>
+<td>短视频文案、公众号文章、宣传海报文案</td>
+</tr>
+<tr>
+<td><strong>执行方案</strong></td>
+<td>具体事情怎么做、分几步、注意什么</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_9">一句话概括它的不同<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>大多数 AI 是<strong>通用的聪明</strong>。
+零熵智库是<strong>懂你的聪明 + 有根底的智慧</strong>。</p>
+</blockquote>
+<hr />
+<h2 id="_10">六、三种使用方式对比<a class="headerlink" href="#_10" title="Permanent link">&para;</a></h2>
+<h3 id="_11">场景一：直接和大模型聊<a class="headerlink" href="#_11" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>第一次</strong></td>
+<td>感觉很好，什么都答得上来</td>
+</tr>
+<tr>
+<td><strong>第十次</strong></td>
+<td>同样的背景你要再说一遍；建议还是那些标准答案；你说"上次那个不行"，它一脸茫然</td>
+</tr>
+</tbody>
+</table>
+<p><strong>典型感受</strong>：<strong>"很聪明，但不认识我。"</strong></p>
+<h3 id="soma_3">场景二：大模型 + SOMA<a class="headerlink" href="#soma_3" title="Permanent link">&para;</a></h3>
+<p>SOMA 在背后做三件事：</p>
+<p><strong>① 记下来</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>第一层：零散的事     "今天项目延期了，因为测试环境挂了"
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>第二层：串成故事     "这个项目三次延期，都是基础设施问题"
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>第三层：你是谁       "他在意交付确定性，不喜欢意外的技术风险"
+</code></pre></div>
+<p><strong>② 用得上</strong></p>
+<p>下次你问"要不要用新技术"，它不会泛泛而谈，而是结合：
+你对风险的偏好 + 之前两次基础设施事故 + 你所在团队的实际情况。</p>
+<p><strong>③ 有分寸</strong></p>
+<p>按七条规律拆解 + 按圣贤的标准说话：说依据、说代价、说哪里不确定。</p>
+<p><strong>典型感受</strong>：<strong>"它记得我，而且不糊弄我。"</strong></p>
+<p><strong>实测数据</strong>（零熵智库生产环境，用了将近一年）：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>平均对话轮次（中位数）</td>
+<td>30 轮</td>
+</tr>
+<tr>
+<td>超过 100 轮的用户</td>
+<td>36.4%</td>
+</tr>
+<tr>
+<td>两次使用间隔（中位数）</td>
+<td>3.2 天</td>
+</tr>
+<tr>
+<td>90 天后还在用的用户</td>
+<td>19.5%</td>
+</tr>
+<tr>
+<td>用满半年以上的用户，平均记住</td>
+<td><strong>336 条</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="soma_4">场景三：大模型 + SOMA + 零熵智库<a class="headerlink" href="#soma_4" title="Permanent link">&para;</a></h3>
+<p>在场景二的基础上，接入七年书院的内容。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>大模型 + SOMA</th>
+<th>+ 零熵智库</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>记得你</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>记得你的行业和处境</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>讲传统文化</td>
+<td>泛泛引两句</td>
+<td>✅ <strong>能引到具体段落，讲清来龙去脉</strong></td>
+</tr>
+<tr>
+<td>结合你的命学特质</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>建议的落点</td>
+<td>通用道理</td>
+<td><strong>你们这行、你这种情况实际能怎么做</strong></td>
+</tr>
+<tr>
+<td>内容创作</td>
+<td>通用文案</td>
+<td>✅ 有文化根底的文案</td>
+</tr>
+</tbody>
+</table>
+<p><strong>同一个问题的三种回答</strong>：</p>
+<p>你问"最近很焦虑，不知道方向对不对"。</p>
+<ul>
+<li><strong>只有大模型</strong>：给你一套缓解焦虑的方法（呼吸、运动、拆解目标），
+  很全，但对谁都一样</li>
+<li><strong>+ SOMA</strong>：记得你上次焦虑是因为什么、后来怎么走出来的、
+  你在意的是什么，回答更贴你</li>
+<li><strong>+ 零熵智库</strong>：还能结合传统文化讲清"焦虑"这件事的本质、
+  你的命学特质里哪部分容易放大焦虑、你这行的现实处境该怎么应对，
+  甚至给你一段能安抚情绪的经典解读</li>
+</ul>
+<p><strong>典型感受</strong>：<strong>"它不只是懂我，它真的有东西可以给我。"</strong></p>
+<hr />
+<h2 id="_12">七、能力是怎么一步步长出来的<a class="headerlink" href="#_12" title="Permanent link">&para;</a></h2>
+<h3 id="01-04">第一阶段：先学会记事（0.1 ~ 0.4）<a class="headerlink" href="#01-04" title="Permanent link">&para;</a></h3>
+<p>把你说的话存下来，需要时能找出来。</p>
+<p><strong>用户感受</strong>：从"每次从零开始"变成"它记得我上次说的"。</p>
+<h3 id="05">第二阶段：从记事本变成会思考（0.5）<a class="headerlink" href="#05" title="Permanent link">&para;</a></h3>
+<p>给它七条思维规律，从"存一堆句子、需要时搜一下"变成"按固定角度拆解问题"。</p>
+<p><strong>用户感受</strong>：从"给我一段话"变成"给我有条理的分析"。</p>
+<h3 id="07">第三阶段：学会归纳和遗忘（0.7）<a class="headerlink" href="#07" title="Permanent link">&para;</a></h3>
+<ul>
+<li>零散的事<strong>自动串成故事</strong></li>
+<li>没用的细节<strong>慢慢淡忘</strong>（像人一样）</li>
+<li>重要的事<strong>越记越牢</strong></li>
+</ul>
+<p><strong>用户感受</strong>：从"记得很多但很乱"变成"记得的事都有条理"。</p>
+<p><strong>当时实测</strong>：真实用户库 1752 条记忆，连续跑 7 天不出问题，
+综合评分从 65.7 提到 84.8。</p>
+<h3 id="09-11">第四阶段：能叫上几个专家一起想（0.9 ~ 1.1）<a class="headerlink" href="#09-11" title="Permanent link">&para;</a></h3>
+<p>复杂问题可以让几个"专家角色"分别想，再汇总。</p>
+<p><strong>用户感受</strong>：能听到不同角度的意见，不是一家之言。</p>
+<h3 id="20">第五阶段：会自己调整（2.0）<a class="headerlink" href="#20" title="Permanent link">&para;</a></h3>
+<p>观察自己哪些判断准、哪些不准，然后调整。</p>
+<p><strong>用户感受</strong>：用得越久，判断越贴合你。</p>
+<h3 id="2042">第六阶段：学会「知止」（2.0.42）<a class="headerlink" href="#2042" title="Permanent link">&para;</a></h3>
+<p>不再无限往回翻记忆，找到足够多的相关内容就停。</p>
+<p><strong>用户感受</strong>：回答更快，也不会因为翻出一堆陈年旧事而跑偏。</p>
+<h3 id="2051">第七阶段：「知之为知之」（2.0.51 起）<a class="headerlink" href="#2051" title="Permanent link">&para;</a></h3>
+<p>这是最近几版最重要的一件事。</p>
+<p>以前它为了让回答显得全面，会硬凑：编数字、硬套类比、把不确定的说得很确定。</p>
+<p>现在它会：标出每句话的依据、说清类比的失效处、没来源的数字不写、
+给建议必须说代价。</p>
+<p><strong>用户感受</strong>：回答可能没那么"漂亮"了，但<strong>能信的成分变多了</strong>。</p>
+<h3 id="2051-2055">第八阶段：让人能看见它在做什么（2.0.51 ~ 2.0.55）<a class="headerlink" href="#2051-2055" title="Permanent link">&para;</a></h3>
+<ul>
+<li>每次回答都记下"参考了哪几条记忆、它们多旧"</li>
+<li>每条回答可以打好评/差评</li>
+<li>出问题能查出来是哪一步错了</li>
+</ul>
+<p><strong>用户感受</strong>：不直接感知，但这是"能持续改进"的基础。</p>
+<hr />
+<h2 id="_13">八、它擅长什么，不擅长什么<a class="headerlink" href="#_13" title="Permanent link">&para;</a></h2>
+<h3 id="_14">擅长<a class="headerlink" href="#_14" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>长期陪伴</strong></td>
+<td>记得你，越用越懂</td>
+</tr>
+<tr>
+<td><strong>结合你个人情况给建议</strong></td>
+<td>知道你的处境、偏好、踩过的坑</td>
+</tr>
+<tr>
+<td><strong>需要连续性的工作</strong></td>
+<td>一个月前说的和今天说的能对上</td>
+</tr>
+<tr>
+<td><strong>需要文化根底的场合</strong></td>
+<td>背后有七年书院的内容</td>
+</tr>
+<tr>
+<td><strong>内容创作</strong></td>
+<td>文案、文章有文化底蕴，不是套模板</td>
+</tr>
+<tr>
+<td><strong>情感与精神困扰</strong></td>
+<td>能结合传统智慧讲清本质</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_15">不擅长<a class="headerlink" href="#_15" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>一次性问答</strong>（"珠峰多高"）</td>
+<td>记忆用不上，反而拖慢</td>
+</tr>
+<tr>
+<td><strong>纯推理题</strong>（数学、逻辑）</td>
+<td>它不改变模型本身的推理能力</td>
+</tr>
+<tr>
+<td><strong>完全陌生的领域</strong></td>
+<td>没有记忆也没有智库内容可参考</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_16">一个必须说清楚的事实<a class="headerlink" href="#_16" title="Permanent link">&para;</a></h3>
+<p><strong>SOMA 不让模型变聪明，智库也不是万能钥匙。</strong></p>
+<p>它做的是四件模型自己做不到的事：</p>
+<ol>
+<li><strong>记住你</strong>——跨会话的连续性</li>
+<li><strong>有章法</strong>——按七条规律拆解问题</li>
+<li><strong>有分寸</strong>——知道自己什么时候该说不知道</li>
+<li><strong>有根底</strong>——背后有七年积累的内容可调用</li>
+</ol>
+<hr />
+<h2 id="_17">九、这些说法有多少证据<a class="headerlink" href="#_17" title="Permanent link">&para;</a></h2>
+<p>我们做过几轮对照实验，结论有好的也有不好的，都列在这里。</p>
+<h3 id="50">实验一：四个版本对比（50 道分析题）<a class="headerlink" href="#50" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完整 SOMA</td>
+<td>有记忆 + 有思考框架</td>
+</tr>
+<tr>
+<td>只有记忆</td>
+<td>有记忆，不给框架</td>
+</tr>
+<tr>
+<td>只有框架</td>
+<td>给框架，不给记忆</td>
+</tr>
+<tr>
+<td>裸模型</td>
+<td>什么都没有</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结果</strong>（两个顶级模型盲评）：</p>
+<ul>
+<li>裸模型在<strong>切题、结构、准确</strong>三项上得分最高</li>
+<li>SOMA 版本在<strong>洞察</strong>上有优势，但两个评审意见不一致</li>
+<li><strong>成本上，SOMA 的输入是裸模型的 231 倍</strong></li>
+</ul>
+<p><strong>这个结果对我们不利，但它是真的。</strong> 结论：
+在一次性问答上，SOMA 的框架注入不划算。</p>
+<h3 id="20_1">实验二：改了框架之后（20 题）<a class="headerlink" href="#20_1" title="Permanent link">&para;</a></h3>
+<p>把"展开式"（给七个角度让它写）改成"检验式"（写完后自问有没有漏、类比哪里不成立）：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align: right;">检验式</th>
+<th style="text-align: right;">展开式</th>
+<th style="text-align: right;">裸模型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>说"不确定"的频率</td>
+<td style="text-align: right;"><strong>4.7</strong></td>
+<td style="text-align: right;">2.8</td>
+<td style="text-align: right;">1.2</td>
+</tr>
+<tr>
+<td>绝对化的断言</td>
+<td style="text-align: right;">0.23</td>
+<td style="text-align: right;">0.25</td>
+<td style="text-align: right;">0.28</td>
+</tr>
+<tr>
+<td>没来源的数字</td>
+<td style="text-align: right;"><strong>0.10</strong></td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">0.15</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论</strong>：确实让回答更诚实了（说"不确定"的频率是裸模型的 4 倍），
+<strong>但没有让它更严谨</strong>（绝对化断言没减少）。</p>
+<h3 id="1_1">实验三：生产环境真实使用（1 年）<a class="headerlink" href="#1_1" title="Permanent link">&para;</a></h3>
+<p>见第六节场景二的表格。</p>
+<p><strong>这说明什么</strong>：用户确实在长期用、记忆确实在积累。
+但<strong>不能证明</strong>"留得住是因为 SOMA"——没有对照组。</p>
+<h3 id="_18">⚠️ 关于场景三的诚实说明<a class="headerlink" href="#_18" title="Permanent link">&para;</a></h3>
+<p><strong>大模型 + SOMA + 智库这个组合，我们没有做过严格对照实验。</strong></p>
+<p>前三组实验测的是 SOMA 的框架和记忆，没有把智库内容作为独立变量测过。</p>
+<p>目前只有生产环境的观察和用户反馈。</p>
+<p>要证明"智库内容带来多少增量"，需要设计专门的实验。
+这一点我们会补，但在此之前，<strong>不敢给你一个数字</strong>。</p>
+<hr />
+<h2 id="_19">十、适合谁用<a class="headerlink" href="#_19" title="Permanent link">&para;</a></h2>
+<h3 id="_20">适合<a class="headerlink" href="#_20" title="Permanent link">&para;</a></h3>
+<ul>
+<li>你希望 AI <strong>记住你</strong>，不用每次交代背景</li>
+<li>你在做<strong>需要连续跟进</strong>的事（长期项目、持续咨询、陪伴）</li>
+<li>你需要 AI <strong>诚实</strong>，宁可它说"不知道"，也不要它编</li>
+<li>你想要的不只是"聪明"，还有<strong>文化根底和人生智慧</strong></li>
+<li>你在做<strong>内容创作</strong>，需要文案有底蕴</li>
+<li>你在处理<strong>情感、精神层面的困扰</strong>，需要有人真的懂</li>
+</ul>
+<h3 id="_21">不适合<a class="headerlink" href="#_21" title="Permanent link">&para;</a></h3>
+<ul>
+<li>你只是偶尔问几个问题</li>
+<li>你用的是<strong>一次性任务</strong>（翻译一段话、写个脚本）</li>
+<li>你要的是<strong>更强的推理能力</strong>（那该换更好的模型，不是加 SOMA）</li>
+</ul>
+<hr />
+<h2 id="_22">十一、一句话总结<a class="headerlink" href="#_22" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>大模型的聪明 + 世界级的思维定律 + 圣人的智慧 + 七年的书院积累 + 你个人的经历记忆</strong>
+<strong>= 一个真正能帮到你生命里具体问题的系统。</strong></p>
+</blockquote>
+<p>它不是让 AI 更聪明。它是让 AI <strong>更像一个既有学问、又了解你、还知道自己分寸的人</strong>。</p>
+<hr />
+<h2 id="_23">附录：想深入了解<a class="headerlink" href="#_23" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>想了解</th>
+<th>看这里</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有哪些接口可以用</td>
+<td><a href="../guides/operations_zh/">运维与自检</a></td>
+</tr>
+<tr>
+<td>记忆是怎么分层的</td>
+<td><a href="../guides/layered-memory_zh/">分层记忆运维</a></td>
+</tr>
+<tr>
+<td>记忆怎么随时间淡忘</td>
+<td><a href="../guides/memory-recency_zh/">记忆时效</a></td>
+</tr>
+<tr>
+<td>每个版本具体改了什么</td>
+<td><a href="../changelog/">变更日志</a></td>
+</tr>
+<tr>
+<td>这半年的演进脉络</td>
+<td><a href="../milestone-2042-2050_zh/">2.0.42→2.0.50 里程碑</a></td>
+</tr>
+<tr>
+<td>对照实验的完整数据</td>
+<td><code>experiments/framework-ablation/</code> 与 <code>experiments/verify-ablation/</code></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/sunyan999999/soma" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://pypi.org/project/soma-wisdom/" target="_blank" rel="noopener" title="pypi.org" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.8 200.5c-7.7-30.9-22.3-54.2-53.4-54.2h-40.1v47.4c0 36.8-31.2 67.8-66.8 67.8H172.7c-29.2 0-53.4 25-53.4 54.3v101.8c0 29 25.2 46 53.4 54.3 33.8 9.9 66.3 11.7 106.8 0 26.9-7.8 53.4-23.5 53.4-54.3v-40.7H226.2v-13.6h160.2c31.1 0 42.6-21.7 53.4-54.2 11.2-33.5 10.7-65.7 0-108.6M286.2 444.7a20.4 20.4 0 1 1 0-40.7 20.4 20.4 0 1 1 0 40.7M167.8 248.1h106.8c29.7 0 53.4-24.5 53.4-54.3V91.9c0-29-24.4-50.7-53.4-55.6-35.8-5.9-74.7-5.6-106.8.1-45.2 8-53.4 24.7-53.4 55.6v40.7h106.9v13.6h-147c-31.1 0-58.3 18.7-66.8 54.2-9.8 40.7-10.2 66.1 0 108.6 7.6 31.6 25.7 54.2 56.8 54.2H101v-48.8c0-35.3 30.5-66.4 66.8-66.4m-6.6-183.4a20.4 20.4 0 1 1 0 40.8 20.4 20.4 0 1 1 0-40.8"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.expand", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
