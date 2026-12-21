@@ -145,7 +145,7 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
 ## 截图展示
 
 <p align="center">
-  <strong>🧠 智者对话</strong> &nbsp;·&nbsp; <strong>⚖️ 框架进化</strong> &nbsp;·&nbsp; <strong>💻 IDE 集成</strong> &nbsp;·&nbsp; <strong>🔌 REST API</strong>
+  <strong>🧠 智者对话</strong> &nbsp;·&nbsp; <strong>⚖️ 框架进化</strong> &nbsp;·&nbsp; <strong>📐 五维基准</strong> &nbsp;·&nbsp; <strong>🔌 REST API</strong>
 </p>
 
 <table>
@@ -158,11 +158,11 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
 <td align="center"><b>框架进化</b> — 七条规律权重实时调优 + 最新思维拆解树</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-ide.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-ide.jpeg" alt="SOMA IDE 集成 — Claude Code" width="100%"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.png"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.png" alt="SOMA 五维基准 — BenchmarkView" width="100%"></a></td>
 <td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-api.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-api.jpeg" alt="SOMA REST API — 接口文档" width="100%"></a></td>
 </tr>
 <tr>
-<td align="center"><b>IDE 集成</b> — Claude Code / VS Code 一键接入，记忆自动持久化</td>
+<td align="center"><b>五维基准</b> — 记忆/智慧/进化/伸缩/综合，v2.0.62 生产实测 <b>89.4</b></td>
 <td align="center"><b>REST API</b> — FastAPI + SSE 流式，多模型管理，API Key 认证</td>
 </tr>
 </table>

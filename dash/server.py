@@ -25,7 +25,17 @@ from dash.providers import get_provider_manager
 
 
 def _get_package_version() -> str:
-    """自动获取已安装的 soma-wisdom 版本号"""
+    """自动获取 SOMA 版本号。
+
+    v2.0.62：优先 `soma.__version__` —— 源码目录运行时它会读 pyproject.toml；
+    原来直接读 importlib.metadata 的已安装包元数据，环境里是旧版（2.0.19），
+    和源码的 2.0.62 对不上（dashboard 的 /api/health 也是错的）。
+    """
+    try:
+        from soma import __version__
+        return __version__
+    except Exception:
+        pass
     try:
         from importlib.metadata import version
         return version("soma-wisdom")

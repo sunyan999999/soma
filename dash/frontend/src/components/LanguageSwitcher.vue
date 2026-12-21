@@ -9,6 +9,7 @@ const label = computed(() => locale.value === 'zh' ? t('lang.zh') : t('lang.en')
 
 function toggle() {
   locale.value = locale.value === 'zh' ? 'en' : 'zh'
+  try { localStorage.setItem('soma_lang', locale.value) } catch {}
 }
 </script>
 

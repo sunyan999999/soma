@@ -5,11 +5,31 @@ import traceback
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-try:
-    from importlib.metadata import version as _get_version
-    __version__ = _get_version("soma-wisdom")
-except Exception:
-    __version__ = "2.0.62"
+def _resolve_version() -> str:
+    """v2.0.62: 源码目录运行时用 pyproject.toml 的版本。
+
+    之前直接读 importlib.metadata 的已安装包元数据 —— 在源码目录运行时
+    环境里装的可能是旧版（实测 dashboard /api/health 报 2.0.19），
+    和 pyproject 的 2.0.62 对不上。
+    """
+    try:
+        import re as _re
+        _pj = Path(__file__).resolve().parent.parent / "pyproject.toml"
+        if _pj.exists():
+            _m = _re.search(r'^version\s*=\s*"([^"]+)"',
+                            _pj.read_text(encoding="utf-8"), _re.M)
+            if _m:
+                return _m.group(1)
+    except Exception:
+        pass
+    try:
+        from importlib.metadata import version as _get_version
+        return _get_version("soma-wisdom")
+    except Exception:
+        return "2.0.62"
+
+
+__version__ = _resolve_version()
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled

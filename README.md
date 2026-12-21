@@ -147,7 +147,7 @@ Fifteen-Stage Wisdom Pipeline:
 ## Screenshots
 
 <p align="center">
-  <strong>🧠 Wisdom Chat</strong> &nbsp;·&nbsp; <strong>📊 5D Benchmark</strong> &nbsp;·&nbsp; <strong>💻 IDE Integration</strong> &nbsp;·&nbsp; <strong>🔌 REST API</strong>
+  <strong>🧠 Wisdom Chat</strong> &nbsp;·&nbsp; <strong>⚖️ Framework Evolution</strong> &nbsp;·&nbsp; <strong>📐 5D Benchmark</strong> &nbsp;·&nbsp; <strong>🔌 REST API</strong>
 </p>
 
 <table>
@@ -157,14 +157,14 @@ Fifteen-Stage Wisdom Pipeline:
 </tr>
 <tr>
 <td align="center"><b>Wisdom Chat</b> — 7 thinking laws decompose problems, bidirectional memory activation, LLM streaming</td>
-<td align="center"><b>5D Benchmark</b> — Memory/Wisdom/Evolution/Scalability/Overall, live competitor comparison</td>
+<td align="center"><b>Framework Evolution</b> — live weight tuning of the 7 thinking laws + decomposition tree</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-ide.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-ide.jpeg" alt="SOMA IDE Integration — Claude Code 集成" width="100%"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.png"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.png" alt="SOMA 5D Benchmark — BenchmarkView" width="100%"></a></td>
 <td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-api.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-api.jpeg" alt="SOMA REST API — 完整接口文档" width="100%"></a></td>
 </tr>
 <tr>
-<td align="center"><b>IDE Integration</b> — Claude Code / VS Code one-click access, auto-persistent memory</td>
+<td align="center"><b>5D Benchmark</b> — Memory/Wisdom/Evolution/Scalability/Overall, <b>89.4</b> on v2.0.62 production</td>
 <td align="center"><b>REST API</b> — FastAPI + SSE streaming, multi-model management, API Key auth</td>
 </tr>
 </table>
