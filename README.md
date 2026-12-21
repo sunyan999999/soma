@@ -48,11 +48,11 @@ answer = soma.respond("How to analyze our growth bottleneck?")
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"></a>
   <a href="#"><img src="https://img.shields.io/badge/version-2.0.62-blue" alt="Version"></a>
   <a href="#"><img src="https://img.shields.io/badge/python-3.10%2B-green" alt="Python"></a>
-  <a href="#benchmarks"><img src="https://img.shields.io/badge/semantic_recall-100%25-brightgreen" alt="Semantic Recall"></a>
-  <a href="#benchmarks"><img src="https://img.shields.io/badge/overall_score-87.5%2F100-blue" alt="Overall Score"></a>
-  <a href="#"><img src="https://img.shields.io/badge/tests-1043-brightgreen" alt="Tests"></a>
+  <a href="#benchmarks"><img src="https://img.shields.io/badge/memory-99.8-brightgreen" alt="Semantic Recall"></a>
+  <a href="#benchmarks"><img src="https://img.shields.io/badge/overall-89.4-blue" alt="Overall Score"></a>
+  <a href="#"><img src="https://img.shields.io/badge/tests-1619-brightgreen" alt="Tests"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-v2.0.62-success" alt="Changelog"></a>
-  <a href="#"><img src="https://img.shields.io/badge/milestone-2.0.4-ff6b6b" alt="Milestone"></a>
+  <a href="#"><img src="https://img.shields.io/badge/milestone-2.0.62-ff6b6b" alt="Milestone"></a>
 </p>
 
 📖 **[中文文档](README_zh.md)** | **[Docs](https://sunyan999999.github.io/soma/)** | **[Demo](https://github.com/sunyan999999/soma-demo)** | **[Roadmap](ROADMAP.md)** | **[Changelog](CHANGELOG.md)** | **[Contributing](CONTRIBUTING.md)**
@@ -63,16 +63,19 @@ answer = soma.respond("How to analyze our growth bottleneck?")
 
 ---
 
-## v2.0.6 — Code Memory + Active Memory Management
+## v2.0.51 → v2.0.62 — Measurable + Disciplined
 
-**v2.0.6 adds AST-aware code memory, Ebbinghaus forgetting curves, and cross-agent CLI** on top of v2.0.5's autonomous cognitive loop:
+The last 12 releases focus on three things:
 
-- **Code Memory**: AST parsing → structured code memory with semantic triples (CALLS, INHERITS, HAS_METHOD)
-- **Memory Lifecycle**: Forgetting curves (7/30/90-day half-life), episodic→semantic consolidation, conflict detection, auto-pruning
-- **Unified CLI**: `soma recall/record/think/maintain` — all 5 dev agents share one wisdom network
-- **Health Monitoring**: Real-time ONNX latency tracking (`is_healthy`, `latency_report()`)
+- **Measurable** — every `reason()` records an `answer_traces` row (which memories were injected, how old, personal vs global)
+  · `soma.feedback(answer_id, positive)` writes answer-level feedback
+  · `soma.answer_stats()` reports positive rate / coverage / orphan feedback
+- **Verification-style framework** — each of the 7 laws carries a reverse self-check question
+  (e.g. "where does this analogy break?"), built into the same prompt — zero extra LLM calls
+- **Sage-style expression** — graded by confidence (high → don't ramble / medium → say "not sure" / low → "this is speculation")
+  · every recommendation must state its cost (yin-yang); no numbers without a source
 
-**1043 tests passed. Semantic recall 10/10 perfect.** The autonomous cognitive loop completes full reasoning without external LLM calls:
+**1619 tests passed.** `soma.reason()` — 7-law decomposition + memory activation, zero LLM, <500ms:
 
 | # | Feature | Description |
 |---|---------|-------------|
@@ -83,7 +86,7 @@ answer = soma.respond("How to analyze our growth bottleneck?")
 | A5 | Multi-agent collaboration | `soma.loop_multi()` — parallel agent loops + cross-validation + consensus |
 | A6 | Pre-analysis injection | Complex chat questions auto-inject structured pre-analysis for deeper answers |
 
-**Benchmark** (v2.0.5 on 17K+ memories, 748 tests): Overall 87.5, Wisdom 85.6 (+1.9 counterfactual), Semantic Recall 10/10.
+**Benchmark** (v2.0.62 on 33,000+ production memories, per_user path): Overall 89.4, Memory 99.8, Wisdom 67.9, Evolution 96.3, Scalability 100.0.
 
 Every capability line that started as a seed in v0.1 has grown into a complete system:
 
@@ -93,9 +96,9 @@ Every capability line that started as a seed in v0.1 has grown into a complete s
 | **Reasoning** | How to use information to think? | Causal chains + conflict detection + cross-domain analogy |
 | **Collaboration** | How do multiple AIs work as a team? | Expert routing + consensus protocols + distributed evolution |
 | **Evolution** | Can AI learn from its own experience? | Reflect → re-weight → solidify → share (3-layer correction) |
-| **Engineering** | How to prove these capabilities are real? | 1043 tests + 5D benchmarks + competitor comparison |
+| **Engineering** | How to prove these capabilities are real? | 1619 tests + 5D benchmarks + competitor comparison |
 
-**All new features default to off. Upgrade from any 0.x version with zero code changes.**
+**All new features default to on. Upgrade from any 0.x version with zero code changes.**
 
 ---
 
@@ -149,8 +152,8 @@ Fifteen-Stage Wisdom Pipeline:
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.jpeg" alt="SOMA ChatView — 智者对话" width="100%"></a></td>
-<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.jpeg" alt="SOMA BenchmarkView — 五维基准雷达图" width="100%"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.png"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.png" alt="SOMA ChatView — 智者对话" width="100%"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-framework.png"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-framework.png" alt="SOMA FrameworkView — 框架进化" width="100%"></a></td>
 </tr>
 <tr>
 <td align="center"><b>Wisdom Chat</b> — 7 thinking laws decompose problems, bidirectional memory activation, LLM streaming</td>
@@ -449,21 +452,21 @@ SOMA has been used in production across two distinct codebases — a Go-based CL
 
 ## Benchmarks
 
-SOMA v2.0.19 — benchmarked with 1,050 production memories from digital twin project testing (5 runs, statistical output):
+SOMA v2.0.62 — production data (33,000+ memories, `per_user` path, 4-run median):
 
-> **Note on scope.** This baseline was measured on 2.0.19 with the legacy (namespaceless) evaluation path. Since 2.0.35 the benchmark reports `eval_path` per run — `per_user` (what a real user sees) and `namespaceless` (the historical panel figure) are **not comparable**, and the two can differ by ~14 points. See CHANGELOG for the latest numbers.
+> **Note on scope.** `eval_path` has two flavors — `per_user` (what a real user sees) and `namespaceless` (the historical panel figure) — and they are **not comparable**. Since 2.0.50 the memory metric is also calibrated with a fixed `top_k=10` + 40 distractors, independent of corpus size.
 
-### Overall Score: 87.5/100
+### Overall Score: 89.4/100
 
-| Dimension | Score | Grade |
-|-----------|:---:|:---:|
-| **Overall** | **87.5** | Excellent |
-| **Memory** | **97.6** | Excellent — 100% recall, three-tier memory active |
-| **Wisdom** | **87.3** | Excellent — causal analysis + cross-domain analogy + conflict detection |
-| **Evolution** | **60.2** | Good — weight auto-adaptation, reflection loop running |
-| **Scalability** | **100.0** | Excellent — linear scaling verified at 1K |
+| Dimension | Score | Note |
+|-----------|:---:|:---|
+| **Overall** | **89.4** | production median (4 runs) |
+| **Memory** | **99.8** | three-tier memory (fragments → scenes → profile) |
+| **Wisdom** | **67.9** | 7 laws + causal / analogy / conflict detection |
+| **Evolution** | **96.3** | weight auto-adaptation + reflection loop |
+| **Scalability** | **100.0** | linear scaling verified |
 
-### Key Metrics
+### Key Metrics (v2.0.19 baseline, kept for reference)
 
 | Metric | Value | Stability |
 |--------|:----:|:---:|

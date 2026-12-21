@@ -48,10 +48,10 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"></a>
   <a href="#"><img src="https://img.shields.io/badge/version-2.0.62-blue" alt="Version"></a>
   <a href="#"><img src="https://img.shields.io/badge/python-3.10%2B-green" alt="Python"></a>
-  <a href="#基准测试"><img src="https://img.shields.io/badge/语义召回-100%25-brightgreen" alt="语义召回率"></a>
-  <a href="#基准测试"><img src="https://img.shields.io/badge/综合评分-87.5%2F100-blue" alt="综合评分"></a>
-  <a href="#"><img src="https://img.shields.io/badge/测试-1043-brightgreen" alt="测试"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/变更日志-v2.0.35-success" alt="变更日志"></a>
+  <a href="#基准测试"><img src="https://img.shields.io/badge/记忆-99.8-brightgreen" alt="语义召回率"></a>
+  <a href="#基准测试"><img src="https://img.shields.io/badge/综合-89.4-blue" alt="综合评分"></a>
+  <a href="#"><img src="https://img.shields.io/badge/测试-1619-brightgreen" alt="测试"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/变更日志-v2.0.62-success" alt="变更日志"></a>
   <a href="#"><img src="https://img.shields.io/badge/里程碑-2.0.62-ff6b6b" alt="里程碑"></a>
 </p>
 
@@ -63,9 +63,19 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
 
 ---
 
-## v2.0.6 — 代码记忆 + 主动记忆管理
+## v2.0.51 → v2.0.62 — 可测量 + 有分寸
 
-**v2.0.6 新增 AST 代码结构化记忆、艾宾浩斯遗忘曲线、全智能体统一 CLI。** 在 v2.0.5 自主认知循环基础上，853 测试通过，语义召回 10/10 完美：
+最近 12 个版本在做三件事：
+
+- **可测量** —— 每次 `reason()` 记 `answer_traces`（注入了哪几条记忆、多旧、来源）
+  · `soma.feedback(answer_id, positive)` 写回答级反馈
+  · `soma.answer_stats()` 看好评率 / 覆盖率 / 孤儿反馈
+- **检验式框架** —— 七条规律各带一个反向自检问题（「这个类比在哪里不成立？」），
+  拆进 prompt，零额外 LLM 调用
+- **圣贤表达** —— 按置信度分级（高→不啰嗦 / 中→拿不准 / 低→只是推测）
+  · 给建议必须说代价（阴阳）+ 无来源数字不写（反伪精确）
+
+**1619 tests passed.** `soma.reason()` — 7 规律拆解 + 记忆激活，零 LLM，小于 500ms：
 
 | # | 功能 | 说明 |
 |---|------|------|
@@ -76,9 +86,9 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
 | A5 | 多Agent协作 | `soma.loop_multi()` — 并行独立循环+交叉验证+共识进化 |
 | A6 | 预分析注入 | 复杂聊天问题自动注入结构化预分析，回答深度显著提升 |
 
-**基准测试**（16K+ 记忆规模，650 测试）：综合 92.6，记忆 94.7，智慧 83.7，进化 96.3，伸缩 100.0。
+**基准测试**（33k 生产记忆，per_user 口径，4 轮中位数）：综合 89.4，记忆 99.8，智慧 67.9，进化 96.3，伸缩 100.0。
 
-从 v0.1 埋下的每一颗种子，到 v2.0.6 长成的智能体共享网络：
+从 v0.1 埋下的每一颗种子，到 v2.0.62：
 
 | 能力线 | 核心问题 | v2.0.62 的答案 |
 |---|---|---|
@@ -86,7 +96,7 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
 | **推理** | 找到信息后如何用来思考？ | 因果链 + 冲突检测 + 跨域类比 |
 | **协作** | 多个AI如何组队工作？ | 专家路由 + 共识协议 + 分布式进化 |
 | **进化** | AI能从自己的经验中学习吗？ | 反思 → 调权 → 固化 → 分享（三层校正） |
-| **工程** | 如何证明这些能力是真实的？ | 650测试 + 五维基准 + 竞品对比 |
+| **工程** | 如何证明这些能力是真实的？ | 1619 测试 + 五维基准 + 竞品对比 |
 
 **所有新功能默认关闭。从任何 0.x 版本升级，零代码改动。**
 
@@ -135,17 +145,17 @@ answer = soma.respond("如何系统性地分析公司增长瓶颈？")
 ## 截图展示
 
 <p align="center">
-  <strong>🧠 智者对话</strong> &nbsp;·&nbsp; <strong>📊 五维基准</strong> &nbsp;·&nbsp; <strong>💻 IDE 集成</strong> &nbsp;·&nbsp; <strong>🔌 REST API</strong>
+  <strong>🧠 智者对话</strong> &nbsp;·&nbsp; <strong>⚖️ 框架进化</strong> &nbsp;·&nbsp; <strong>💻 IDE 集成</strong> &nbsp;·&nbsp; <strong>🔌 REST API</strong>
 </p>
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.jpeg" alt="SOMA 智者对话 — ChatView" width="100%"></a></td>
-<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-benchmark.jpeg" alt="SOMA 五维基准 — BenchmarkView" width="100%"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.png"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-chat.png" alt="SOMA 智者对话 — ChatView" width="100%"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-framework.png"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-framework.png" alt="SOMA 框架进化 — FrameworkView" width="100%"></a></td>
 </tr>
 <tr>
 <td align="center"><b>智者对话</b> — 7条规律分解问题，双向记忆激活，LLM 流式响应</td>
-<td align="center"><b>五维基准雷达图</b> — 记忆/智慧/进化/伸缩/综合，竞品实时对比</td>
+<td align="center"><b>框架进化</b> — 七条规律权重实时调优 + 最新思维拆解树</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-ide.jpeg"><img src="https://raw.githubusercontent.com/sunyan999999/soma/main/docs/images/screenshot-ide.jpeg" alt="SOMA IDE 集成 — Claude Code" width="100%"></a></td>
@@ -391,19 +401,19 @@ result = tool.run("分析这个问题...")
 
 ## 基准测试
 
-SOMA v2.0.19 — 使用生产数据，1170 测试通过，5轮统计基准测试：
+SOMA v2.0.62 — 生产环境实测（33,000+ 条记忆，`per_user` 口径，4 轮中位数）：
 
-### 综合评分: 92.6/100
+### 综合评分: 89.4/100
 
-> **口径说明。** 这组基线是 2.0.19 用历史（namespaceless）路径测的。2.0.35 起每次评测都会记录 `eval_path`：`per_user`（用户实际路径）与 `namespaceless`（历史面板口径）**不可比**，两者可相差约 14 分。最新数字见 CHANGELOG。
+> **口径说明。** 这是生产数据（33k 条、per_user 路径）的实测。`eval_path` 分 `per_user` 与 `namespaceless` 两种口径，**不可比**。2.0.50 起重标定过 memory 口径（固定 top_k=10 + 40 条干扰，与库规模无关）。
 
-| 维度 | 评分 | 等级 |
-|-----------|:---:|:---:|
-| **综合** | **92.6** | 优秀 |
-| **记忆** | **97.6** | 优秀 — 召回率100%，三层记忆体系运行 |
-| **智慧** | **87.3** | 优秀 — 因果分析+跨域类比+冲突检测全激活 |
-| **进化** | **60.2** | 良好 — 权重自适应，反思循环运行中 |
-| **可伸缩** | **100.0** | 优秀 — 1K数据量线性扩展验证通过 |
+| 维度 | 评分 | 说明 |
+|-----------|:---:|:---|
+| **综合** | **89.4** | 生产实测 |
+| **记忆** | **99.8** | 三层记忆体系运行 |
+| **智慧** | **67.9** | 七条规律拆解 + 因果/类比/冲突 |
+| **进化** | **96.3** | 权重自适应 + 反思循环 |
+| **可伸缩** | **100.0** | 线性扩展验证 |
 
 ### 活体竞品对比
 
