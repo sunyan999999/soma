@@ -1003,3 +1003,47 @@ class TestLargeGraphAnalogy:
     def test_scan_cap_raised(self):
         from soma.analogy import AnalogyEngine
         assert AnalogyEngine._MAX_SCAN_NODES >= 10000
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.62：同结构候选过多 → 结构指纹无区分度 → 类比是噪音
+#
+# DSH 现网数据（2026-12-21）：
+#   4,645 节点只有 40 种结构指纹，最大同指纹簇 1,813 个
+#   99.87% 的边是 关联概念/参考指南/关联人物
+#   → jaccard=1.0 的候选上千个 → top3 取决于遍历顺序
+#   → 返回「我执/十二长生/止观」这种结构同、语义远的节点
+# ══════════════════════════════════════════════════════════════
+
+class TestSimilarClusterGuard:
+    def test_large_cluster_skips_analogy(self, tmp_path):
+        """★ 同指纹簇过大（>100 候选）→ 类比返回空，不产出噪音。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False)
+        try:
+            sem = s._agent.memory.semantic
+            sem.add_triple("团队沟通", "导致", "效率下降")
+            sem.add_triple("细胞通讯", "导致", "信号衰减")
+            for i in range(200):        # 200+ 个 out=导致 的同指纹节点
+                sem.add_triple(f"x{i}", "导致", f"y{i}")
+            eng = s._agent.memory.get_analogy_engine()
+            res = eng.find_analogous_nodes(["团队沟通"], max_results=3)
+            assert res == [], f"大簇应该跳过类比，实际返回 {res[:3]}"
+        finally:
+            s.close()
+
+    def test_small_cluster_still_works(self, tmp_path):
+        """小而多样的图类比仍正常。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False)
+        try:
+            sem = s._agent.memory.semantic
+            sem.add_triple("团队沟通", "导致", "效率下降")
+            sem.add_triple("细胞通讯", "导致", "信号衰减")
+            eng = s._agent.memory.get_analogy_engine()
+            res = eng.find_analogous_nodes(["团队沟通"], max_results=3)
+            assert any(r[0] == "细胞通讯" for r in res)
+        finally:
+            s.close()

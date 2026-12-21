@@ -54,6 +54,17 @@ class AnalogyEngine:
     # 放开到全图：实测 5,004 节点首次 27ms、缓存后 3ms，代价可接受。
     _MAX_SCAN_NODES = 50000
     _MAX_GRAPH_NODES = 2000  # 图谱总节点超过此值直接跳过类比
+    # v2.0.62：相似候选过多 → 结构指纹没区分度 → 不算类比。
+    #
+    # 下游现网数据（2026-12-21）：
+    #   4,645 节点只有 40 种结构指纹，最大同指纹簇 1,813 个
+    #   99.87% 的边谓词是「关联概念 / 参考指南 / 关联人物」
+    #   ⇒ jaccard=1.0 的候选上千个，结构相似度排不出高下
+    #   ⇒ top3 基本取决于遍历顺序 —— 返回的是「我执 / 十二长生 / 止观」这种
+    #     结构同、语义远的节点。
+    #
+    # 这种情况下不如不产出：有类比但语义远 = 噪音。
+    _MAX_SIMILAR_CANDIDATES = 100
 
     def __init__(self, semantic_store: SemanticStore):
         self._semantic = semantic_store
@@ -136,6 +147,11 @@ class AnalogyEngine:
             sim = in_sim * 0.6 + out_sim * 0.4
             if sim >= self._min_similarity:
                 candidates.append((node, sim))
+
+        # ★ v2.0.62：同结构候选过多 = 指纹没有区分度 = 类比是噪音 → 不产出。
+        #   （下游现网：最大同指纹簇 1813，超过 100 —— 这一条会让它返回空。）
+        if len(candidates) > self._MAX_SIMILAR_CANDIDATES:
+            return []
 
         candidates.sort(key=lambda x: -x[1])
         results: List[Tuple[str, float, str]] = []
