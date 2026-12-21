@@ -47,7 +47,12 @@ class AnalogyEngine:
     内置结构签名缓存和节点扫描上限，避免大规模图谱上的 O(N×E) 扫描。
     """
 
-    _MAX_SCAN_NODES = 500   # 单次扫描节点上限，超出则截断
+    # v2.0.61: 500 → 50000。
+    # 下游现网 semantic graph 4,645 节点。原来只扫「前 500 个节点」
+    # （networkx 插入顺序），大概率扫不到相关节点 —— 实测 5004 节点的图
+    # 查「团队沟通」返回 0 条。
+    # 放开到全图：实测 5,004 节点首次 27ms、缓存后 3ms，代价可接受。
+    _MAX_SCAN_NODES = 50000
     _MAX_GRAPH_NODES = 2000  # 图谱总节点超过此值直接跳过类比
 
     def __init__(self, semantic_store: SemanticStore):
@@ -83,9 +88,14 @@ class AnalogyEngine:
         if not keywords or self._semantic.count_triples() == 0:
             return []
 
-        total_nodes = self._semantic.graph.number_of_nodes()
-        if total_nodes > self._MAX_GRAPH_NODES:
-            return []  # 图谱过大，跳过全图扫描
+        # ★ v2.0.61：去掉「图谱总节点 > 2000 就整图跳过」的硬上限。
+        #
+        #   下游 DSH 现网 semantic graph 4,645 节点（9,833 边）——
+        #   `_MAX_GRAPH_NODES=2000` 让 analogy **永远跳过**，reasoning 恒空。
+        #
+        #   这个上限本来就是多余的：真正的成本控制是下面的 `_MAX_SCAN_NODES=500`
+        #   （扫到第 500 个节点就 break）。而 count_triples() = number_of_edges()
+        #   是 O(1)，number_of_nodes() 也是 O(1) —— 整图跳过省不下什么。
 
         self._ensure_cache()
 

@@ -966,3 +966,40 @@ class TestReasoningSources:
         # 注意：注释里仍会提到方法名（解释历史），所以检查的是**调用形态**
         assert "hasattr(agent, '_execute_causal_chain')" not in src
         assert "hasattr(agent, '_test_hypothesis')" not in src
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.61：大图谱下 analogy 被两个上限挡住（DSH 现网 4,645 节点）
+#   · _MAX_GRAPH_NODES=2000 → 整图跳过
+#   · _MAX_SCAN_NODES=500   → 只扫前 500 个（插入顺序，扫不到）
+# ══════════════════════════════════════════════════════════════
+
+class TestLargeGraphAnalogy:
+    def test_analogy_works_on_large_graph(self, tmp_path):
+        """★ 2500+ 节点的图谱也要能找到同构类比（旧版会被整图跳过）。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False)
+        try:
+            sem = s._agent.memory.semantic
+            # 造 1250 对无关节点（2500 节点）+ 一对同构的
+            for i in range(1250):
+                sem.add_triple(f"a{i}", "p", f"b{i}")
+            sem.add_triple("团队沟通", "导致", "效率下降")
+            sem.add_triple("细胞通讯", "导致", "信号衰减")
+            assert sem.graph.number_of_nodes() > 2500
+
+            eng = s._agent.memory.get_analogy_engine()
+            res = eng.find_analogous_nodes(["团队沟通"], max_results=3)
+            assert any(r[0] == "细胞通讯" for r in res), (
+                f"大图谱下类比没找到（上限未放开）：{[r[0] for r in res]}")
+
+            r = s.reason("团队沟通成本高怎么办", user_id="u1", use_llm=False)
+            assert any("类比洞察" in str(st.get("reasoning"))
+                       for st in r["reasoning_steps"])
+        finally:
+            s.close()
+
+    def test_scan_cap_raised(self):
+        from soma.analogy import AnalogyEngine
+        assert AnalogyEngine._MAX_SCAN_NODES >= 10000
