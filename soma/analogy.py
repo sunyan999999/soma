@@ -141,3 +141,72 @@ class AnalogyEngine:
         """返回类比节点的名称列表（可直接作为扩展关键词使用）。"""
         nodes = self.find_analogous_nodes(keywords, max_results=max_analogies)
         return [node for node, _, __ in nodes]
+
+
+def cross_domain_analogy(
+    problem: str,
+    law_id: str,
+    activated,
+    *,
+    memory=None,
+    keywords=None,
+) -> str:
+    """给 ``reason()`` 用的跨域类比桥（v2.0.60）。
+
+    ## 为什么需要这个函数
+
+    v1.1.9 引入 `reason()` 时写了这么一行：
+
+        from soma.analogy import cross_domain_analogy
+
+    但 `analogy.py` 里只有 `AnalogyEngine` 类，**从来没有这个函数** ——
+    于是 import 直接失败，被 `reason()` 的 `try/except: pass` 静默吞掉。
+
+    结果：每个 focus 的 `reasoning` 列表**恒为空**（三条来源全落空）。
+    下游 DSH 2026-12-21 从生产数据追到：
+        317 条 soma_reason_signal 里 314 条 llm_called=False（99.1% 模板）。
+
+    这个函数把 `reason()` 的调用接到现有的 `AnalogyEngine.analogy_keywords()` 上。
+
+    ## 参数
+
+    · memory   —— `SOMA_Agent.memory`（带 `get_analogy_engine()`）
+    · keywords —— 当前 focus 的关键词（`Focus.keywords`）
+    · activated —— 已激活记忆（保留参数，暂不用于提取关键词）
+
+    返回：以「、」连接的类比节点名；找不到时返回空串。
+    """
+    if memory is None:
+        return ""
+    try:
+        engine = memory.get_analogy_engine()
+    except Exception:
+        return ""
+
+    kws = [str(k) for k in (keywords or []) if k]
+    if not kws:
+        return ""
+
+    try:
+        nodes = engine.analogy_keywords(kws, max_analogies=3)
+    except Exception:
+        nodes = []
+
+    if not nodes:
+        # ★ v2.0.61：keywords 是**分词**（['团队','沟通','成本']），
+        #   而 semantic graph 的节点是组合词（'团队沟通'）——
+        #   直接传进去永远匹配不上（实测 analogy_keywords 恒返回 []）。
+        #   这里做一层子串匹配：graph 节点里凡是包含某个 keyword 的，拿来当输入。
+        try:
+            graph = getattr(getattr(engine, "_semantic", None), "graph", None)
+            graph_nodes = list(graph.nodes()) if graph is not None else []
+            matched = [n for n in graph_nodes
+                       if any(k in str(n) or str(n) in k for k in kws)]
+            if matched:
+                nodes = engine.analogy_keywords(matched[:10], max_analogies=3)
+        except Exception:
+            nodes = []
+
+    if not nodes:
+        return ""
+    return "、".join(str(n) for n in nodes)

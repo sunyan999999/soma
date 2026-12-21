@@ -7,6 +7,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.60] — 2026-12-21
+
+**`reason()` 的三条推理来源全落空 —— reasoning 恒为空，99.1% 模板。**
+
+### 下游从生产数据追到的
+
+2.0.56/2.0.57 的 `soma_reason_signal`（只观测）上线后，**317 条数据**：
+
+```
+template (llm_called=false)   314 / 317  (99.1%)
+degraded / truncated / retryable   全 0
+```
+
+追下去：`reason()` 的推理循环里三条来源**全部落空**——
+
+```python
+if hasattr(agent, '_execute_causal_chain'): ...   # ← 方法不存在
+from soma.analogy import cross_domain_analogy       # ← 函数不存在
+if hasattr(agent, '_test_hypothesis'): ...         # ← 方法不存在
+```
+
+**这三个东西是 v1.1.9 引入 `reason()` 时一起写的 —— 从来就没有实现过。**
+
+- 两个 `hasattr` 永远 False
+- `cross_domain_analogy` import 失败，被 `try/except: pass` 静默吞掉
+
+⇒ 每个 focus 的 `reasoning` 恒为 `[]`。
+⇒ `complexity = len(reasoning_steps)` 退化成 foci 数（1 个 focus ⇒ complexity=1）
+⇒ `should_use_llm` 的 `complexity >= 2` 永远不满足 ⇒ **99.1% 走本地模板**。
+
+### 修了什么
+
+**1. 删掉两个死调用**（`_execute_causal_chain` / `_test_hypothesis`）——不再留 hasattr 假门面。
+
+**2. 新增 `soma.analogy.cross_domain_analogy`**
+
+接到现有的 `AnalogyEngine` 上，并且发现第二层断点：
+
+```
+f.keywords 是分词：['团队', '沟通', '成本', ...]
+semantic graph 节点是组合词：['团队沟通', '效率下降', ...]
+→ analogy_keywords(f.keywords) 永远返回 []
+```
+
+加了**子串匹配 fallback**：graph 节点里包含任一 keyword 的拿来当输入。
+
+实测（造同构结构 `团队沟通--导致-->效率下降` + `细胞通讯--导致-->信号衰减`）：
+
+```
+reasoning_steps = ['[类比洞察] 细胞通讯']   ← 不再是空
+```
+
+**3. `complexity` 改判据**
+
+```python
+# 之前：len(reasoning_steps) = foci 数
+# 现在：sum(len(reasoning)) 才是「推理条数」
+_reasoning_total = sum(len(s.get("reasoning") or []) for s in reasoning_steps)
+complexity = _reasoning_total if _reasoning_total > 0 else len(reasoning_steps)
+```
+
+### ⚠️ 修完也未必能进 LLM 分支 —— 要说清楚
+
+`should_use_llm` 要求 `complexity >= 2`。
+**1 个 focus + 1 条类比 → complexity=1 → 仍然本地模板**。
+
+所以：
+
+- **如果生产 semantic 图谱里没有同构节点** → reasoning 仍空 → 仍模板
+- **如果只有 1 条类比** → complexity=1 → 仍模板
+- **想要走 LLM** → 显式传 `use_llm=True`
+
+### 判据（+4）
+
+| 判据 | 注入后 |
+|---|---|
+| 有同构语义节点时 reasoning 含「类比洞察」 | `cross_domain_analogy` 返回空 → 红 |
+| 无语义图谱时 reasoning 为空（正常） | — |
+| `cross_domain_analogy` 存在且可调用 | — |
+| 死调用已删（无 `hasattr(agent, '_execute_causal_chain')`） | — |
+
+全量 **1615 passed**。
+
+---
+
 ## [2.0.59] — 2026-12-16
 
 **`adaptive_params` 透传（一个小 API 缺口）+ 长期记忆的增量价值实验。**

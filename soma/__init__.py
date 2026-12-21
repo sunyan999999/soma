@@ -9,7 +9,7 @@ try:
     from importlib.metadata import version as _get_version
     __version__ = _get_version("soma-wisdom")
 except Exception:
-    __version__ = "2.0.59"
+    __version__ = "2.0.60"
 
 from soma.config import SOMAConfig, load_config
 from soma.db import set_shared_enabled
@@ -654,30 +654,27 @@ class SOMA:
             step = {"law_id": law_id, "dimension": getattr(f, 'dimension', '')[:120]}
             reasoning = []
 
-            # 因果链
-            try:
-                if hasattr(agent, '_execute_causal_chain'):
-                    causal = agent._execute_causal_chain(problem, law_id)
-                    if causal:
-                        reasoning.append(f"[因果分析] {causal[:200]}")
-            except Exception:
-                pass
-
-            # 跨域类比
+            # ★ v2.0.60 修复（下游 DSH 2026-12-21 从生产数据追到）：
+            #   原来这里三条推理来源**全部落空** ——
+            #     · `_execute_causal_chain` / `_test_hypothesis`：SOMA_Agent 上
+            #       从来没有这两个方法（v1.1.9 起就是死代码）
+            #     · `cross_domain_analogy`：analogy.py 里从未实现这个函数，
+            #       import 失败被下面的 try/except 静默吞掉
+            #   结果每个 focus 的 reasoning 恒为 []，
+            #   `complexity = len(reasoning_steps)` 退化成 foci 数。
+            #
+            #   现在只保留能接上的一条：跨域类比用现有的 AnalogyEngine。
+            #   另两条彻底删掉（不再留 hasattr 假门面）。
             try:
                 from soma.analogy import cross_domain_analogy
-                analogy = cross_domain_analogy(problem, law_id, activated[:5] if activated else [])
+                analogy = cross_domain_analogy(
+                    problem, law_id,
+                    activated[:5] if activated else [],
+                    memory=getattr(agent, "memory", None),
+                    keywords=getattr(f, "keywords", []) or [],
+                )
                 if analogy:
                     reasoning.append(f"[类比洞察] {analogy[:200]}")
-            except Exception:
-                pass
-
-            # 假设检验
-            try:
-                if hasattr(agent, '_test_hypothesis'):
-                    hypo = agent._test_hypothesis(f"假设: 从{law_id}角度看{problem[:50]}")
-                    if hypo:
-                        reasoning.append(f"[假设检验] {hypo[:200]}")
             except Exception:
                 pass
 
@@ -731,7 +728,11 @@ class SOMA:
         # auto: L1→纯本地, L2→LLM(有key), L3→LLM
         llm_mode = "local"
         llm_used = False  # v2.0.3-fix: 确保所有分支都能访问
-        complexity = len(reasoning_steps)
+        # ★ v2.0.60: complexity 应该是「实际推理条数」，不是 foci 数。
+        #   原来 len(reasoning_steps) 等于 foci 个数 —— 而 reasoning 恒空，
+        #   1 个 focus 的问题永远进不了 LLM 合成（DSH：99.1% 模板）。
+        _reasoning_total = sum(len(s.get("reasoning") or []) for s in reasoning_steps)
+        complexity = _reasoning_total if _reasoning_total > 0 else len(reasoning_steps)
         has_key = bool(self._config.llm_api_key or self._config.llm_model != "mock")
 
         should_use_llm = (

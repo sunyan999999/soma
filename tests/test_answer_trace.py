@@ -914,3 +914,55 @@ class TestAdaptiveParamsSwitch:
             assert s._agent.hub.top_k == 3
         finally:
             s.close()
+
+
+# ══════════════════════════════════════════════════════════════
+# v2.0.60：reason() 的三条推理来源全落空（DSH 2026-12-21 从生产数据追到）
+#
+# v1.1.9 引入 reason() 时写的三个调用从来就没有实现过：
+#   · _execute_causal_chain / _test_hypothesis：SOMA_Agent 上从无这两个方法
+#   · soma.analogy.cross_domain_analogy：analogy.py 里只有 AnalogyEngine 类
+# → reasoning 恒为空 → complexity 退化成 foci 数 → 99.1% 模板
+# ══════════════════════════════════════════════════════════════
+
+class TestReasoningSources:
+    def test_analogy_function_exists(self):
+        from soma.analogy import cross_domain_analogy
+        assert callable(cross_domain_analogy)
+
+    def test_analogy_reasoning_present(self, tmp_path):
+        """★ 有同构结构的语义节点时，reason() 的 reasoning 应该有内容。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False)
+        try:
+            sem = s._agent.memory.semantic
+            sem.add_triple("团队沟通", "导致", "效率下降")
+            sem.add_triple("细胞通讯", "导致", "信号衰减")
+
+            r = s.reason("团队沟通成本高怎么办", user_id="u1", use_llm=False)
+            all_reasoning = [str(st.get("reasoning")) for st in r["reasoning_steps"]]
+            assert any("类比洞察" in x for x in all_reasoning), (
+                f"reasoning 仍然全空：{all_reasoning}")
+        finally:
+            s.close()
+
+    def test_reasoning_empty_without_semantic(self, tmp_path):
+        """没有语义图谱时 reasoning 为空是正常的（没有可类比的节点）。"""
+        from soma import SOMA as _SOMA
+        s = _SOMA(llm="mock", persist_dir=str(tmp_path / "d"),
+                  use_vector_search=False)
+        try:
+            r = s.reason("团队沟通成本高怎么办", user_id="u1", use_llm=False)
+            assert all(st.get("reasoning") == [] for st in r["reasoning_steps"])
+        finally:
+            s.close()
+
+    def test_dead_methods_removed(self):
+        """v1.1.9 的两个死调用已删（不再留 hasattr 假门面）。"""
+        import inspect
+        from soma import SOMA as _SOMA
+        src = inspect.getsource(_SOMA.reason)
+        # 注意：注释里仍会提到方法名（解释历史），所以检查的是**调用形态**
+        assert "hasattr(agent, '_execute_causal_chain')" not in src
+        assert "hasattr(agent, '_test_hypothesis')" not in src
